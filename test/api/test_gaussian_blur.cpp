@@ -260,6 +260,19 @@ const auto minimal_array_layouts_for_fixed = [](size_t min_w, size_t min_h) {
   }};
 };
 
+const auto padded_multichannel_array_layouts = [](size_t min_w, size_t min_h) {
+  const size_t vector_length = test::Options::vector_length();
+  const size_t width = min_w + vector_length / 2 + 1;
+  const size_t height = min_h + vector_length / 4 + 1;
+  // Cover full interior blocks and a tail, plus a border-only C4 image.
+  return std::array<test::ArrayLayout, 4>{{
+      {2 * width, height, vector_length, 2},
+      {3 * width, height, vector_length, 3},
+      {4 * width, height, vector_length, 4},
+      {4 * (min_w + 1), min_h + 1, vector_length, 4},
+  }};
+};
+
 const auto minimal_array_layouts_for_arbitrary = [](size_t min_w,
                                                     size_t min_h) {
   // Number of 16-bit elements in a SIMD vector (maximum border length)
@@ -322,6 +335,14 @@ TYPED_TEST(GaussianBlur, 7x7_CustomSigma) {
   GaussianBlurTest{KernelTestParams{}, minimal_array_layouts_for_fixed,
                    kAllBorders, kToleranceOne}
       .with_sigma(0.01)
+      .test_with_generated_mask();
+}
+
+TYPED_TEST(GaussianBlur, 7x7_CustomSigmaMultichannel) {
+  using KernelTestParams = GaussianBlurKernelTestParams<TypeParam, 7>;
+  GaussianBlurTest{KernelTestParams{}, padded_multichannel_array_layouts,
+                   kAllBorders, kToleranceOne}
+      .with_sigma(2.2)
       .test_with_generated_mask();
 }
 

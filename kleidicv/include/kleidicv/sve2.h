@@ -5,6 +5,9 @@
 #ifndef KLEIDICV_SVE2_H
 #define KLEIDICV_SVE2_H
 
+#if defined(__ARM_FEATURE_SME)
+#include <arm_sme.h>
+#endif
 #include <arm_sve.h>
 
 #include <utility>
@@ -822,6 +825,153 @@ svclamp_wrapper(svfloat32_t input, svfloat32_t lower,
   return svminnm_f32_x(pg, input, upper);
 #endif  // KLEIDICV_TARGET_SME2
 }
+
+#if KLEIDICV_TARGET_SME || KLEIDICV_TARGET_SME2
+// Provides multi-vector svzip functionality for both SME backends.
+#if KLEIDICV_TARGET_SME2
+template <typename T>
+KLEIDICV_FORCE_INLINE auto svzip_wrapper(T input)
+    KLEIDICV_STREAMING KLEIDICV_PRESERVES_ZA {
+  return svzip(input);
+}
+#else
+KLEIDICV_FORCE_INLINE svuint8x4_t svzip_wrapper(svuint8x4_t input)
+    KLEIDICV_STREAMING KLEIDICV_PRESERVES_ZA {
+  svuint8_t tmp0 = svzip1(svget4(input, 0), svget4(input, 1));
+  svuint8_t tmp1 = svzip1(svget4(input, 2), svget4(input, 3));
+  svuint8_t tmp2 = svzip2(svget4(input, 0), svget4(input, 1));
+  svuint8_t tmp3 = svzip2(svget4(input, 2), svget4(input, 3));
+
+  svuint16_t wide_tmp0 =
+      svzip1(svreinterpret_u16(tmp0), svreinterpret_u16(tmp1));
+  svuint16_t wide_tmp1 =
+      svzip2(svreinterpret_u16(tmp0), svreinterpret_u16(tmp1));
+  svuint16_t wide_tmp2 =
+      svzip1(svreinterpret_u16(tmp2), svreinterpret_u16(tmp3));
+  svuint16_t wide_tmp3 =
+      svzip2(svreinterpret_u16(tmp2), svreinterpret_u16(tmp3));
+
+  return svcreate4(svreinterpret_u8(wide_tmp0), svreinterpret_u8(wide_tmp1),
+                   svreinterpret_u8(wide_tmp2), svreinterpret_u8(wide_tmp3));
+}
+
+KLEIDICV_FORCE_INLINE svuint32x2_t svzip_wrapper(svuint32x2_t input)
+    KLEIDICV_STREAMING KLEIDICV_PRESERVES_ZA {
+  return svcreate2(svzip1(svget2(input, 0), svget2(input, 1)),
+                   svzip2(svget2(input, 0), svget2(input, 1)));
+}
+
+KLEIDICV_FORCE_INLINE svuint32x4_t svzip_wrapper(svuint32x4_t input)
+    KLEIDICV_STREAMING KLEIDICV_PRESERVES_ZA {
+  svuint32_t tmp0 = svzip1(svget4(input, 0), svget4(input, 1));
+  svuint32_t tmp1 = svzip1(svget4(input, 2), svget4(input, 3));
+  svuint32_t tmp2 = svzip2(svget4(input, 0), svget4(input, 1));
+  svuint32_t tmp3 = svzip2(svget4(input, 2), svget4(input, 3));
+
+  svuint64_t wide_tmp0 =
+      svzip1(svreinterpret_u64(tmp0), svreinterpret_u64(tmp1));
+  svuint64_t wide_tmp1 =
+      svzip2(svreinterpret_u64(tmp0), svreinterpret_u64(tmp1));
+  svuint64_t wide_tmp2 =
+      svzip1(svreinterpret_u64(tmp2), svreinterpret_u64(tmp3));
+  svuint64_t wide_tmp3 =
+      svzip2(svreinterpret_u64(tmp2), svreinterpret_u64(tmp3));
+
+  return svcreate4(svreinterpret_u32(wide_tmp0), svreinterpret_u32(wide_tmp1),
+                   svreinterpret_u32(wide_tmp2), svreinterpret_u32(wide_tmp3));
+}
+#endif  // KLEIDICV_TARGET_SME2
+
+// Provides multi-vector saturating rounding shift-right-and-narrow
+// functionality for both SME backends.
+class SvqrshrWrapper {
+ public:
+#if KLEIDICV_TARGET_SME2
+  explicit SvqrshrWrapper(svuint8_t &) KLEIDICV_STREAMING {}
+#else
+  explicit SvqrshrWrapper(svuint8_t &index) KLEIDICV_STREAMING : index_(index) {
+    const svuint8_t index0 = svindex_u8(0, 4);
+    const svuint8_t index1 = svindex_u8(1, 4);
+    const svuint8_t index2 = svindex_u8(2, 4);
+    const svuint8_t index3 = svindex_u8(3, 4);
+    const svbool_t pg = svwhilelt_b8(uint64_t(0), svcntb() / 4);
+
+    index_ = svsplice(pg, index3, svdup_u8(0));
+    index_ = svsplice(pg, index2, index_);
+    index_ = svsplice(pg, index1, index_);
+    index_ = svsplice(pg, index0, index_);
+  }
+#endif  // KLEIDICV_TARGET_SME2
+
+  template <uint64_t Shift>
+  KLEIDICV_FORCE_INLINE svuint8_t operator()(svuint32x4_t input) const
+      KLEIDICV_STREAMING KLEIDICV_PRESERVES_ZA {
+#if KLEIDICV_TARGET_SME2
+    return svqrshr_n_u8_u32_x4(input, Shift);
+#else
+    svuint16_t half_width_res0 = svqrshrnb_n_u32(svget4(input, 0), Shift);
+    half_width_res0 = svqrshrnt_n_u32(half_width_res0, svget4(input, 2), Shift);
+
+    svuint16_t half_width_res1 = svqrshrnb_n_u32(svget4(input, 1), Shift);
+    half_width_res1 = svqrshrnt_n_u32(half_width_res1, svget4(input, 3), Shift);
+
+    svuint8_t quarter_width_res = svqxtnb(half_width_res0);
+    quarter_width_res = svqxtnt(quarter_width_res, half_width_res1);
+    return svtbl(quarter_width_res, index_);
+#endif  // KLEIDICV_TARGET_SME2
+  }
+
+ private:
+#if !KLEIDICV_TARGET_SME2
+  // The caller owns the index because scalable vectors cannot be class members.
+  svuint8_t &index_;
+#endif  // !KLEIDICV_TARGET_SME2
+};
+
+// Loads four consecutive vectors for both SME backends.
+KLEIDICV_FORCE_INLINE svuint8x4_t svld1_u8_x4_wrapper(const uint8_t *src)
+    KLEIDICV_STREAMING KLEIDICV_PRESERVES_ZA {
+#if KLEIDICV_TARGET_SME2
+  return svld1_u8_x4(svptrue_c8(), src);
+#else
+  const svbool_t pg = svptrue_b8();
+  return svcreate4(svld1_vnum_u8(pg, src, 0), svld1_vnum_u8(pg, src, 1),
+                   svld1_vnum_u8(pg, src, 2), svld1_vnum_u8(pg, src, 3));
+#endif  // KLEIDICV_TARGET_SME2
+}
+
+// Reads four consecutive vertical ZA32 slices for every SME backend.
+template <uint64_t TileIndex>
+KLEIDICV_FORCE_INLINE svuint32x4_t svread_ver_za32_u32_vg4_wrapper(
+    uint32_t slice) KLEIDICV_STREAMING KLEIDICV_INOUT_ZA {
+#if KLEIDICV_TARGET_SME2
+  return svread_ver_za32_u32_vg4(TileIndex, slice);
+#else
+  const svbool_t pg = svptrue_b32();
+  const svuint32_t zero = svdup_u32(0);
+  return svcreate4(svread_ver_za32_u32_m(zero, pg, TileIndex, slice),
+                   svread_ver_za32_u32_m(zero, pg, TileIndex, slice + 1),
+                   svread_ver_za32_u32_m(zero, pg, TileIndex, slice + 2),
+                   svread_ver_za32_u32_m(zero, pg, TileIndex, slice + 3));
+#endif  // KLEIDICV_TARGET_SME2
+}
+
+// Reads the same logical ZA32 row from tiles 0-3 for every SME backend.
+KLEIDICV_FORCE_INLINE svuint32x4_t svread_hor_za32_u32_x4_wrapper(uint32_t row)
+    KLEIDICV_STREAMING KLEIDICV_INOUT_ZA {
+#if KLEIDICV_TARGET_SME2
+  return svreinterpret_u32_u8_x4(
+      svread_hor_za8_u8_vg4(0, row * sizeof(uint32_t)));
+#else
+  const svbool_t pg = svptrue_b32();
+  const svuint32_t zero = svdup_u32(0);
+  return svcreate4(svread_hor_za32_u32_m(zero, pg, 0, row),
+                   svread_hor_za32_u32_m(zero, pg, 1, row),
+                   svread_hor_za32_u32_m(zero, pg, 2, row),
+                   svread_hor_za32_u32_m(zero, pg, 3, row));
+#endif  // KLEIDICV_TARGET_SME2
+}
+#endif  // KLEIDICV_TARGET_SME || KLEIDICV_TARGET_SME2
 
 }  // namespace KLEIDICV_TARGET_NAMESPACE
 

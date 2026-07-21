@@ -7,10 +7,14 @@
 
 #define KLEIDICV_LOCALLY_STREAMING __arm_locally_streaming
 #define KLEIDICV_STREAMING __arm_streaming
+#define KLEIDICV_INOUT_ZA __arm_inout("za")
+#define KLEIDICV_NEW_ZA __arm_new("za")
+#define KLEIDICV_PRESERVES_ZA __arm_preserves("za")
 
 #define KLEIDICV_UNLIKELY(cond) __builtin_expect((cond), 0)
 
 #define KLEIDICV_ATTR_ALIGNED(alignment) __attribute__((aligned(alignment)))
+#define KLEIDICV_ATTR_NOINLINE __attribute__((noinline))
 
 #ifdef __clang__
 #define KLEIDICV_FORCE_LOOP_UNROLL _Pragma("clang loop unroll(full)")

@@ -889,6 +889,43 @@ TEST_F(ThreadFilterValidation, BlurAndDownsample) {
 
 }  // namespace
 
+TEST(ThreadGaussianBlur, CustomSigmaMatchesSingle) {
+  constexpr size_t kWidth = 12;
+  constexpr size_t kHeight = 34;
+  constexpr size_t kChannels = 1;
+  constexpr size_t kKernelSize = 7;
+  constexpr size_t kPadding = 7;
+  constexpr float kSigma = 2.2F;
+
+  test::Array2D<uint8_t> src{kWidth * kChannels, kHeight, kPadding, kChannels};
+  test::PseudoRandomNumberGenerator<uint8_t> generator;
+  src.fill(generator);
+
+  for (kleidicv_border_type_t border_type : {
+           KLEIDICV_BORDER_TYPE_REPLICATE,
+           KLEIDICV_BORDER_TYPE_REFLECT,
+           KLEIDICV_BORDER_TYPE_WRAP,
+           KLEIDICV_BORDER_TYPE_REVERSE,
+       }) {
+    test::Array2D<uint8_t> dst_single{kWidth * kChannels, kHeight, kPadding,
+                                      kChannels};
+    test::Array2D<uint8_t> dst_multi{kWidth * kChannels, kHeight, kPadding,
+                                     kChannels};
+
+    EXPECT_EQ(KLEIDICV_OK,
+              kleidicv_gaussian_blur_u8(
+                  src.data(), src.stride(), dst_single.data(),
+                  dst_single.stride(), kWidth, kHeight, kChannels, kKernelSize,
+                  kKernelSize, kSigma, kSigma, border_type));
+    EXPECT_EQ(KLEIDICV_OK, kleidicv_thread_gaussian_blur_u8(
+                               src.data(), src.stride(), dst_multi.data(),
+                               dst_multi.stride(), kWidth, kHeight, kChannels,
+                               kKernelSize, kKernelSize, kSigma, kSigma,
+                               border_type, get_multithreading_fake(5)));
+    EXPECT_EQ_ARRAY2D(dst_multi, dst_single);
+  }
+}
+
 TEST_P(Thread, blur_and_downsample_u8) {
   unsigned src_width = 0, src_height = 0, thread_count = 0;
   std::tie(src_width, src_height, thread_count) = GetParam();
