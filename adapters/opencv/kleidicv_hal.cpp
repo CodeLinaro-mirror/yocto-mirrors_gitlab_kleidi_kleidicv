@@ -1170,6 +1170,24 @@ int flip(int src_type, const uchar *src_data, size_t src_step, int src_width,
 
 int rotate(int src_type, const uchar *src_data, size_t src_step, int src_width,
            int src_height, uchar *dst_data, size_t dst_step, int angle) {
+  // Handle 180 degrees using flip's supported sizes and threading thresholds
+  if (angle == 180) {
+    return flip(src_type, src_data, src_step, src_width, src_height, dst_data,
+                dst_step, -1);
+  }
+
+  kleidicv_rotate_mode_t rotate_mode;
+  switch (angle) {
+    case 90:
+      rotate_mode = KLEIDICV_ROTATE_90_CLOCKWISE;
+      break;
+    case 270:
+      rotate_mode = KLEIDICV_ROTATE_90_COUNTERCLOCKWISE;
+      break;
+    default:
+      return CV_HAL_ERROR_NOT_IMPLEMENTED;
+  }
+
   // This file uses OpenCV's style, so this is kept as element_size, but in
   // KleidiCV this abstraction is called pixel_size
   int element_size = CV_ELEM_SIZE(src_type);
@@ -1231,12 +1249,12 @@ int rotate(int src_type, const uchar *src_data, size_t src_step, int src_width,
           ? kleidicv_rotate(reinterpret_cast<const void *>(src_data), src_step,
                             static_cast<size_t>(src_width),
                             static_cast<size_t>(src_height),
-                            reinterpret_cast<void *>(dst_data), dst_step, angle,
-                            static_cast<size_t>(element_size))
+                            reinterpret_cast<void *>(dst_data), dst_step,
+                            rotate_mode, static_cast<size_t>(element_size))
           : kleidicv_thread_rotate(
                 reinterpret_cast<const void *>(src_data), src_step,
                 static_cast<size_t>(src_width), static_cast<size_t>(src_height),
-                reinterpret_cast<void *>(dst_data), dst_step, angle,
+                reinterpret_cast<void *>(dst_data), dst_step, rotate_mode,
                 static_cast<size_t>(element_size), get_multithreading()));
 }
 

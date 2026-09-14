@@ -888,21 +888,35 @@ TEST(SmeApi, RotateParity) {
   test::Array2D<uint8_t> rotate_src{kRotateWidth * kPixelSize, kRotateHeight,
                                     kPixelSize};
   fill_array(rotate_src);
-  for (int angle : {90, -90}) {
-    test::Array2D<uint8_t> rotate_cpu{kRotateHeight * kPixelSize, kRotateWidth,
+  for (kleidicv_rotate_mode_t rotate_mode :
+       {KLEIDICV_ROTATE_90_CLOCKWISE, KLEIDICV_ROTATE_90_COUNTERCLOCKWISE,
+        KLEIDICV_ROTATE_180}) {
+    const size_t dst_width =
+        rotate_mode == KLEIDICV_ROTATE_180 ? kRotateWidth : kRotateHeight;
+    const size_t dst_height =
+        rotate_mode == KLEIDICV_ROTATE_180 ? kRotateHeight : kRotateWidth;
+    test::Array2D<uint8_t> rotate_cpu{dst_width * kPixelSize, dst_height,
                                       kPixelSize};
-    test::Array2D<uint8_t> rotate_sme{kRotateHeight * kPixelSize, kRotateWidth,
+    test::Array2D<uint8_t> rotate_sme{dst_width * kPixelSize, dst_height,
                                       kPixelSize};
 
     EXPECT_EQ(KLEIDICV_OK,
               kleidicv_rotate(rotate_src.data(), rotate_src.stride(),
                               kRotateWidth, kRotateHeight, rotate_cpu.data(),
-                              rotate_cpu.stride(), angle, kPixelSize));
+                              rotate_cpu.stride(), rotate_mode, kPixelSize));
     EXPECT_EQ(KLEIDICV_OK, kleidicv_rotate_sme(
                                rotate_src.data(), rotate_src.stride(),
                                kRotateWidth, kRotateHeight, rotate_sme.data(),
-                               rotate_sme.stride(), angle, kPixelSize));
+                               rotate_sme.stride(), rotate_mode, kPixelSize));
     expect_same_array(rotate_cpu, rotate_sme);
+    if (rotate_mode == KLEIDICV_ROTATE_180) {
+      auto in_place = rotate_src;
+      EXPECT_EQ(KLEIDICV_OK, kleidicv_rotate_sme(
+                                 in_place.data(), in_place.stride(),
+                                 kRotateWidth, kRotateHeight, in_place.data(),
+                                 in_place.stride(), rotate_mode, kPixelSize));
+      expect_same_array(rotate_cpu, in_place);
+    }
   }
 }
 

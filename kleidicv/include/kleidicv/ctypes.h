@@ -96,6 +96,16 @@ typedef enum {
   KLEIDICV_FLIP_BOTH = KLEIDICV_FLIP_HORIZONTAL | KLEIDICV_FLIP_VERTICAL,
 } kleidicv_flip_mode_t;
 
+/// KleidiCV rotation modes
+typedef enum {
+  /// Rotate 90 degrees clockwise
+  KLEIDICV_ROTATE_90_CLOCKWISE,
+  /// Rotate 180 degrees
+  KLEIDICV_ROTATE_180,
+  /// Rotate 90 degrees counter-clockwise
+  KLEIDICV_ROTATE_90_COUNTERCLOCKWISE,
+} kleidicv_rotate_mode_t;
+
 /// Internal structure where optical flow LK pyramid stores its state
 typedef struct kleidicv_optical_flow_pyr_lk_pyramid_t_
     kleidicv_optical_flow_pyr_lk_pyramid_t;

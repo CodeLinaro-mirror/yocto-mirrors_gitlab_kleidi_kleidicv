@@ -443,9 +443,9 @@ Rotates a 2D array in multiples of 90 degrees.
 
 Notes on parameters:
 
-* In-place `rotate` is not supported i.e. `src` and `dst` must be different (non-overlapping) images.
-* `rotateCode` - supports `ROTATE_90_CLOCKWISE` and `ROTATE_90_COUNTERCLOCKWISE`.
-* The size of each matrix element must be either 1, 2, 3, or 6 bytes, for example `CV_8UC1`, `CV_8SC2`, `CV_8UC3`, or `CV_16SC3`.
+* In-place `rotate` is supported for `ROTATE_180`. Quarter turns require different, non-overlapping source and destination images.
+* For `ROTATE_180`, supported element sizes are 1, 2, 3, 4, 6, and 8 bytes.
+* Quarter turns support 1, 2, 3, and 6-byte elements by default. When `KLEIDICV_ENABLE_ALL_OPENCV_HAL` is enabled, 4- and 8-byte elements are also supported.
 
 #### [`cv::remap()`](https://docs.opencv.org/4.10.0/da/d54/group__imgproc__transform.html#gab75ef31ce5cdfb5c44b6da5f3b908ea4)
 Geometrically transforms the `src` image by taking the pixels specified by the coordinates from the `map` image.

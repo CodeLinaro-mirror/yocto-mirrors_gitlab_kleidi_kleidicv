@@ -253,35 +253,37 @@ BENCH_FLIP(flip_both_u32, uint32_t, KLEIDICV_FLIP_BOTH);
 BENCH_FLIP(flip_both_u48, uint16_t[3], KLEIDICV_FLIP_BOTH);
 BENCH_FLIP(flip_both_u64, uint64_t, KLEIDICV_FLIP_BOTH);
 
-template <typename T, int kAngle>
+template <typename T, kleidicv_rotate_mode_t kRotateMode>
 static void bench_rotate(benchmark::State& state) {
   bench_functor(state, []() {
     (void)kleidicv_rotate(get_source_buffer_a<T>(), image_width * sizeof(T),
                           image_width, image_height,
                           get_destination_buffer_a<T>(),
-                          image_height * sizeof(T), kAngle, sizeof(T));
+                          image_height * sizeof(T), kRotateMode, sizeof(T));
   });
 }
 
-#define BENCH_ROTATE(name, type, angle)       \
+#define BENCH_ROTATE(name, type, rotate_mode) \
   static void name(benchmark::State& state) { \
-    bench_rotate<type, angle>(state);         \
+    bench_rotate<type, rotate_mode>(state);   \
   }                                           \
   BENCHMARK(name)
 
-BENCH_ROTATE(rotate_cw_u8, uint8_t, 90);
-BENCH_ROTATE(rotate_cw_u16, uint16_t, 90);
-BENCH_ROTATE(rotate_cw_u32, uint32_t, 90);
-BENCH_ROTATE(rotate_cw_u64, uint64_t, 90);
-BENCH_ROTATE(rotate_cw_u24, uint8_t[3], 90);
-BENCH_ROTATE(rotate_cw_u48, uint16_t[3], 90);
+// KLEIDICV_ROTATE_180 uses both-axes flip, which is already covered by the
+// flip_both benchmarks.
+BENCH_ROTATE(rotate_cw_u8, uint8_t, KLEIDICV_ROTATE_90_CLOCKWISE);
+BENCH_ROTATE(rotate_cw_u16, uint16_t, KLEIDICV_ROTATE_90_CLOCKWISE);
+BENCH_ROTATE(rotate_cw_u32, uint32_t, KLEIDICV_ROTATE_90_CLOCKWISE);
+BENCH_ROTATE(rotate_cw_u64, uint64_t, KLEIDICV_ROTATE_90_CLOCKWISE);
+BENCH_ROTATE(rotate_cw_u24, uint8_t[3], KLEIDICV_ROTATE_90_CLOCKWISE);
+BENCH_ROTATE(rotate_cw_u48, uint16_t[3], KLEIDICV_ROTATE_90_CLOCKWISE);
 
-BENCH_ROTATE(rotate_ccw_u8, uint8_t, -90);
-BENCH_ROTATE(rotate_ccw_u16, uint16_t, -90);
-BENCH_ROTATE(rotate_ccw_u32, uint32_t, -90);
-BENCH_ROTATE(rotate_ccw_u64, uint64_t, -90);
-BENCH_ROTATE(rotate_ccw_u24, uint8_t[3], -90);
-BENCH_ROTATE(rotate_ccw_u48, uint16_t[3], -90);
+BENCH_ROTATE(rotate_ccw_u8, uint8_t, KLEIDICV_ROTATE_90_COUNTERCLOCKWISE);
+BENCH_ROTATE(rotate_ccw_u16, uint16_t, KLEIDICV_ROTATE_90_COUNTERCLOCKWISE);
+BENCH_ROTATE(rotate_ccw_u32, uint32_t, KLEIDICV_ROTATE_90_COUNTERCLOCKWISE);
+BENCH_ROTATE(rotate_ccw_u64, uint64_t, KLEIDICV_ROTATE_90_COUNTERCLOCKWISE);
+BENCH_ROTATE(rotate_ccw_u24, uint8_t[3], KLEIDICV_ROTATE_90_COUNTERCLOCKWISE);
+BENCH_ROTATE(rotate_ccw_u48, uint16_t[3], KLEIDICV_ROTATE_90_COUNTERCLOCKWISE);
 
 template <typename T>
 static void bench_transpose(benchmark::State& state) {

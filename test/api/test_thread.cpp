@@ -1965,9 +1965,10 @@ TEST_F(ThreadTransformValidation, EmptyInputsReturnBeforeScheduling) {
         KLEIDICV_ERROR_RANGE,
         kleidicv_thread_flip(&src, 1, width, height, &dst, 1,
                              KLEIDICV_FLIP_HORIZONTAL, 1, scheduler()));
-    expect_rejected(KLEIDICV_ERROR_RANGE,
-                    kleidicv_thread_rotate(&src, 1, width, height, &dst, 1, 90,
-                                           1, scheduler()));
+    expect_rejected(
+        KLEIDICV_ERROR_RANGE,
+        kleidicv_thread_rotate(&src, 1, width, height, &dst, 1,
+                               KLEIDICV_ROTATE_90_CLOCKWISE, 1, scheduler()));
     expect_rejected(KLEIDICV_ERROR_RANGE,
                     kleidicv_thread_add_padding_by_copy(
                         &src, 1, &dst, 1, width, height, 1, 1, 1, 1, 1,

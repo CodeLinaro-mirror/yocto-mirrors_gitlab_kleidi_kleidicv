@@ -183,7 +183,7 @@ Geometric transform operations.
 |                               | 8-bit | 16-bit | 24-bit | 32-bit | 48-bit | 64-bit |
 |-------------------------------|-------|--------|--------|--------|--------|--------|
 | Transpose                     |   x   |    x   |    x   |    x   |    x   |    x   |
-| Rotate (+-90 degrees)         |   x   |    x   |    x   |    x   |    x   |    x   |
+| Rotate (+-90 and 180 degrees) |   x   |    x   |    x   |    x   |    x   |    x   |
 | Flip                          |   x   |    x   |    x   |    x   |    x   |    x   |
 | Add padding by copy (examples)|   x   |    x   |    x   |    x   |    x   |    x   |
 

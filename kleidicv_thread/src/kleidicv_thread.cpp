@@ -489,21 +489,30 @@ kleidicv_error_t kleidicv_thread_flip(const void *src, size_t src_stride,
 
 kleidicv_error_t kleidicv_thread_rotate(const void *src, size_t src_stride,
                                         size_t width, size_t height, void *dst,
-                                        size_t dst_stride, int angle,
+                                        size_t dst_stride,
+                                        kleidicv_rotate_mode_t rotate_mode,
                                         size_t pixel_size,
                                         kleidicv_thread_multithreading mt) {
-  if (kleidicv_error_t err = kleidicv::rotate_validate(
-          src, src_stride, width, height, dst, dst_stride, angle, pixel_size)) {
-    return err;
+  // Handle 180 degrees as multithreaded both-axes flip
+  if (rotate_mode == KLEIDICV_ROTATE_180) {
+    return kleidicv_thread_flip(src, src_stride, width, height, dst, dst_stride,
+                                KLEIDICV_FLIP_BOTH, pixel_size, mt);
+  }
+
+  kleidicv_error_t error = kleidicv::rotate_validate(
+      src, src_stride, width, height, dst, dst_stride, rotate_mode, pixel_size);
+  if (error != KLEIDICV_OK) {
+    return error;
   }
   // Reading in columns and writing out rows tends to perform better.
   auto callback = [=](size_t begin, size_t end) {
-    const size_t dst_column_offset = (angle == 90) ? begin : (width - end);
-    return kleidicv_rotate(
+    const size_t dst_column_offset =
+        (rotate_mode == KLEIDICV_ROTATE_90_CLOCKWISE) ? begin : (width - end);
+    return kleidicv_rotate_90(
         static_cast<const uint8_t *>(src) + begin * pixel_size, src_stride,
         end - begin, height,
         static_cast<uint8_t *>(dst) + dst_column_offset * dst_stride,
-        dst_stride, angle, pixel_size);
+        dst_stride, rotate_mode, pixel_size);
   };
   return parallel_batches(callback, mt, width, 64);
 }

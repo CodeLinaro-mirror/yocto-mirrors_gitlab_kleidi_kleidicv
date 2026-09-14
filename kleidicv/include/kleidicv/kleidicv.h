@@ -2593,15 +2593,23 @@ kleidicv_error_t kleidicv_flip_sme(const void *src, size_t src_stride,
                                    size_t pixel_size);
 
 /// Matrix rotate operation.
-/// In-place operation is not supported.
-/// Supports 90-degree clockwise and 90-degree counter-clockwise rotation.
+///
+/// In-place operation is supported only for 180-degree rotation, given source
+/// and destination pointers and strides are identical. Otherwise, source and
+/// destination memory regions must not overlap.
+///
+/// Destination dimensions equal source dimensions for 180-degree rotation;
+/// quarter turns swap the width and height.
+///
 /// Example (90-degree clockwise) for `src[3,2]` to `dst[2,3]`:
 /// ```
 /// | 0 | 1 | 2 |    | 4 | 0 |
 /// | 4 | 5 | 6 | -> | 5 | 1 |
 ///                  | 6 | 2 |
 /// ```
+///
 /// Number of elements is limited to @ref KLEIDICV_MAX_IMAGE_PIXELS.
+///
 /// @param src          Pointer to the source data. Must be non-null.
 ///                     Must be aligned to `pixel_size`.
 /// @param src_stride   Distance in bytes from the start of one row to the
@@ -2614,20 +2622,26 @@ kleidicv_error_t kleidicv_flip_sme(const void *src, size_t src_stride,
 ///                     Must be aligned to `pixel_size`.
 /// @param dst_stride   Distance in bytes from the start of one row to the
 ///                     start of the next row for the destination data.
-///                     Must be a multiple of `pixel_size` and no less than
-///                     `height * pixel_size`, except for single-column
-///                     images.
-/// @param angle        Degrees to rotate clockwise. Must be 90, -90, or 270.
+///                     Must be a multiple of `pixel_size`.
+///                     For 180-degree rotation, must be no less than
+///                     `width * pixel_size`, except for single-row images.
+///                     For quarter turns, must be no less than
+///                     `height * pixel_size`, except for single-column images.
+/// @param rotate_mode  Rotation to perform. Must be one of
+///                     @ref kleidicv_rotate_mode_t.
 /// @param pixel_size   Size of one pixel in bytes. Must be 1, 2, 3, 4, 6 or 8.
 ///
-KLEIDICV_API_DECLARATION(kleidicv_rotate, const void *src, size_t src_stride,
-                         size_t width, size_t height, void *dst,
-                         size_t dst_stride, int angle, size_t pixel_size);
+kleidicv_error_t kleidicv_rotate(const void *src, size_t src_stride,
+                                 size_t width, size_t height, void *dst,
+                                 size_t dst_stride,
+                                 kleidicv_rotate_mode_t rotate_mode,
+                                 size_t pixel_size);
 /// @copydoc kleidicv_rotate
-KLEIDICV_API_DECLARATION(kleidicv_rotate_sme, const void *src,
-                         size_t src_stride, size_t width, size_t height,
-                         void *dst, size_t dst_stride, int angle,
-                         size_t pixel_size);
+kleidicv_error_t kleidicv_rotate_sme(const void *src, size_t src_stride,
+                                     size_t width, size_t height, void *dst,
+                                     size_t dst_stride,
+                                     kleidicv_rotate_mode_t rotate_mode,
+                                     size_t pixel_size);
 
 /// Copies the source image into the destination image, which includes padding
 /// around the source, and fills the padding according to the specified border

@@ -97,7 +97,8 @@ static kleidicv_error_t rotate_ccw(Rectangle rect,
 template <typename T, bool k3Channels = false>
 static kleidicv_error_t rotate(const void *src_void, size_t src_stride,
                                size_t src_width, size_t src_height,
-                               void *dst_void, size_t dst_stride, int angle) {
+                               void *dst_void, size_t dst_stride,
+                               kleidicv_rotate_mode_t rotate_mode) {
   const auto *src = reinterpret_cast<const T *>(src_void);
   auto *dst = reinterpret_cast<T *>(dst_void);
 
@@ -105,7 +106,7 @@ static kleidicv_error_t rotate(const void *src_void, size_t src_stride,
   Rows<T> dst_rows{dst, dst_stride, k3Channels ? 3 : 1};
   Rows<const T> src_rows{src, src_stride, k3Channels ? 3 : 1};
 
-  if (angle == 90) {
+  if (rotate_mode == KLEIDICV_ROTATE_90_CLOCKWISE) {
     return rotate_cw<T, k3Channels>(rect, src_rows, dst_rows);
   }
   return rotate_ccw<T, k3Channels>(rect, src_rows, dst_rows);
@@ -114,36 +115,28 @@ static kleidicv_error_t rotate(const void *src_void, size_t src_stride,
 KLEIDICV_TARGET_FN_ATTRS
 kleidicv_error_t rotate(const void *src, size_t src_stride, size_t src_width,
                         size_t src_height, void *dst, size_t dst_stride,
-                        int angle, size_t pixel_size) {
-  if (kleidicv_error_t err =
-          rotate_validate(src, src_stride, src_width, src_height, dst,
-                          dst_stride, angle, pixel_size)) {
-    return err;
-  }
+                        kleidicv_rotate_mode_t rotate_mode, size_t pixel_size) {
   switch (pixel_size) {
     case sizeof(uint8_t):
       return rotate<uint8_t>(src, src_stride, src_width, src_height, dst,
-                             dst_stride, angle);
+                             dst_stride, rotate_mode);
     case sizeof(uint16_t):
       return rotate<uint16_t>(src, src_stride, src_width, src_height, dst,
-                              dst_stride, angle);
+                              dst_stride, rotate_mode);
     case sizeof(uint32_t):
       return rotate<uint32_t>(src, src_stride, src_width, src_height, dst,
-                              dst_stride, angle);
+                              dst_stride, rotate_mode);
     case sizeof(uint64_t):
       return rotate<uint64_t>(src, src_stride, src_width, src_height, dst,
-                              dst_stride, angle);
+                              dst_stride, rotate_mode);
     case sizeof(uint8_t) * 3:
       return rotate<uint8_t, true>(src, src_stride, src_width, src_height, dst,
-                                   dst_stride, angle);
+                                   dst_stride, rotate_mode);
     case sizeof(uint16_t) * 3:
+    default:  // rotate_validate rejects invalid pixel sizes
+      assert(pixel_size == sizeof(uint16_t) * 3);
       return rotate<uint16_t, true>(src, src_stride, src_width, src_height, dst,
-                                    dst_stride, angle);
-    // GCOVR_EXCL_START
-    default:
-      assert(!"pixel size not implemented");
-      return KLEIDICV_ERROR_NOT_IMPLEMENTED;
-      // GCOVR_EXCL_STOP
+                                    dst_stride, rotate_mode);
   }
 }
 

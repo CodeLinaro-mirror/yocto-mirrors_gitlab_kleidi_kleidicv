@@ -24,6 +24,12 @@ This changelog aims to follow the guiding principles of
   adapter preserves OpenCV's operation-specific empty-input behavior.
 - Custom threading backends must provide non-empty callback ranges satisfying
   `0 <= begin < end <= task_count`.
+- Rotate APIs now accept `kleidicv_rotate_mode_t` instead of integer degrees,
+  including a 180-degree mode with in-place support. Callers must replace degree
+  arguments with the corresponding rotation modes.
+- The public `kleidicv_rotate` and `kleidicv_rotate_sme` entry points are now functions
+  rather than function-pointer variables. This breaks ABI compatibility;
+  applications must rebuild against the updated headers and library.
 
 ### Fixed
 - Fixed incorrect floating-point min/max results for inputs containing only
