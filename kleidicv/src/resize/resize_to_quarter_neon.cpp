@@ -38,18 +38,6 @@ static inline uint8x16_t average_2x2_blocks_u8(uint8x16x2_t top,
                            result_before_averaging_1, 2);
 }
 
-static inline void load_and_deinterleave_2_channels(const uint8_t *src,
-                                                    uint8x16x2_t &channel_0,
-                                                    uint8x16x2_t &channel_1) {
-  uint8x16x2_t interleaved_lo = vld2q_u8(src);
-  uint8x16x2_t interleaved_hi = vld2q_u8(src + kVectorLength * 2);
-
-  channel_0.val[0] = interleaved_lo.val[0];
-  channel_0.val[1] = interleaved_hi.val[0];
-  channel_1.val[0] = interleaved_lo.val[1];
-  channel_1.val[1] = interleaved_hi.val[1];
-}
-
 static inline void load_and_deinterleave_3_channels(const uint8_t *src,
                                                     uint8x16x2_t &channel_0,
                                                     uint8x16x2_t &channel_1,
@@ -65,9 +53,56 @@ static inline void load_and_deinterleave_3_channels(const uint8_t *src,
   channel_2.val[1] = interleaved_hi.val[2];
 }
 
-template <int kChannel>
-void resize_to_quarter_vector_path(const uint8_t *src_l, size_t src_stride,
-                                   uint8_t *dst_l);
+template <int kChannels>
+void resize_to_quarter_vector_path(const uint8_t *src, size_t src_stride,
+                                   uint8_t *dst) {
+  KLEIDICV_PREFETCH(src + 1024);
+  KLEIDICV_PREFETCH(src + src_stride + 1024);
+
+  // Each 16-bit input channel holds a vertical sum of at most 510.
+  // Reinterpret each pixel as one 32- or 64-bit lane. Pairwise addition
+  // produces sums of at most 1020 per channel, so no carry crosses the
+  // 16-bit channel boundaries.
+  auto sum_adjacent_pixels = [](uint16x8_t lo, uint16x8_t hi) -> uint16x8_t {
+    if constexpr (kChannels == 2) {
+      // lo: [a0, a1, b0, b1, c0, c1, d0, d1]
+      // hi: [e0, e1, f0, f1, g0, g1, h0, h1]
+      // -> [a0+b0, a1+b1, c0+d0, c1+d1, e0+f0, e1+f1, g0+h0, g1+h1]
+      return vreinterpretq_u16_u32(
+          vpaddq_u32(vreinterpretq_u32_u16(lo), vreinterpretq_u32_u16(hi)));
+    } else {
+      static_assert(kChannels == 4);
+      // lo: [a0, a1, a2, a3, b0, b1, b2, b3]
+      // hi: [c0, c1, c2, c3, d0, d1, d2, d3]
+      // -> [a0+b0, a1+b1, a2+b2, a3+b3, c0+d0, c1+d1, c2+d2, c3+d3]
+      return vreinterpretq_u16_u64(
+          vpaddq_u64(vreinterpretq_u64_u16(lo), vreinterpretq_u64_u16(hi)));
+    }
+  };
+
+  auto average_2x2_pixels =
+      [src_stride, sum_adjacent_pixels](const uint8_t *src) -> uint8x16_t {
+    uint8x16_t top0, top1, bottom0, bottom1;
+    VecTraits<uint8_t>::load_consecutive(src, top0, top1);
+    VecTraits<uint8_t>::load_consecutive(src + src_stride, bottom0, bottom1);
+
+    uint16x8_t sum0_lo = vaddl_u8(vget_low_u8(top0), vget_low_u8(bottom0));
+    uint16x8_t sum0_hi = vaddl_u8(vget_high_u8(top0), vget_high_u8(bottom0));
+    uint16x8_t sum1_lo = vaddl_u8(vget_low_u8(top1), vget_low_u8(bottom1));
+    uint16x8_t sum1_hi = vaddl_u8(vget_high_u8(top1), vget_high_u8(bottom1));
+
+    uint16x8_t lo = sum_adjacent_pixels(sum0_lo, sum0_hi);
+    uint16x8_t hi = sum_adjacent_pixels(sum1_lo, sum1_hi);
+
+    return vrshrn_high_n_u16(vrshrn_n_u16(lo, 2), hi, 2);
+  };
+
+  uint8x16x2_t res;
+  res.val[0] = average_2x2_pixels(src);
+  res.val[1] = average_2x2_pixels(src + 2 * kVectorLength);
+
+  VecTraits<uint8_t>::store(res, dst);
+}
 
 template <>
 void resize_to_quarter_vector_path<1>(const uint8_t *src_l, size_t src_stride,
@@ -99,24 +134,6 @@ void resize_to_quarter_vector_path<1>(const uint8_t *src_l, size_t src_stride,
 }
 
 template <>
-void resize_to_quarter_vector_path<2>(const uint8_t *src_l, size_t src_stride,
-                                      uint8_t *dst_l) {
-  KLEIDICV_PREFETCH(src_l + 1024);
-  KLEIDICV_PREFETCH(src_l + src_stride + 1024);
-
-  uint8x16x2_t top_ch_0, top_ch_1;
-  uint8x16x2_t bottom_ch_0, bottom_ch_1;
-
-  load_and_deinterleave_2_channels(src_l, top_ch_0, top_ch_1);
-  load_and_deinterleave_2_channels(src_l + src_stride, bottom_ch_0,
-                                   bottom_ch_1);
-
-  uint8x16x2_t result = {average_2x2_blocks_u8(top_ch_0, bottom_ch_0),
-                         average_2x2_blocks_u8(top_ch_1, bottom_ch_1)};
-  vst2q_u8(dst_l, result);
-}
-
-template <>
 void resize_to_quarter_vector_path<3>(const uint8_t *src_l, size_t src_stride,
                                       uint8_t *dst_l) {
   KLEIDICV_PREFETCH(src_l + 1024);
@@ -133,47 +150,6 @@ void resize_to_quarter_vector_path<3>(const uint8_t *src_l, size_t src_stride,
                          average_2x2_blocks_u8(top_ch_1, bottom_ch_1),
                          average_2x2_blocks_u8(top_ch_2, bottom_ch_2)};
   vst3q_u8(dst_l, result);
-}
-
-template <>
-void resize_to_quarter_vector_path<4>(const uint8_t *src_l, size_t src_stride,
-                                      uint8_t *dst_l) {
-  KLEIDICV_PREFETCH(src_l + 1024);
-  KLEIDICV_PREFETCH(src_l + src_stride + 1024);
-
-  auto vector_path = [src_stride](const uint8_t *src_l) {
-    uint8x16_t top0, top1, bottom0, bottom1;
-    VecTraits<uint8_t>::load(src_l, top0);
-    VecTraits<uint8_t>::load(src_l + src_stride, bottom0);
-    VecTraits<uint8_t>::load(src_l + kVectorLength, top1);
-    VecTraits<uint8_t>::load(src_l + src_stride + kVectorLength, bottom1);
-
-    uint16x8_t sum0_lo = vaddl_u8(vget_low_u8(top0), vget_low_u8(bottom0));
-    uint16x8_t sum0_hi = vaddl_u8(vget_high_u8(top0), vget_high_u8(bottom0));
-    uint16x8_t sum1_lo = vaddl_u8(vget_low_u8(top1), vget_low_u8(bottom1));
-    uint16x8_t sum1_hi = vaddl_u8(vget_high_u8(top1), vget_high_u8(bottom1));
-
-    uint64x2_t sum0_lo_u64 = vreinterpretq_u64_u16(sum0_lo);
-    uint64x2_t sum0_hi_u64 = vreinterpretq_u64_u16(sum0_hi);
-    uint64x2_t sum1_lo_u64 = vreinterpretq_u64_u16(sum1_lo);
-    uint64x2_t sum1_hi_u64 = vreinterpretq_u64_u16(sum1_hi);
-
-    // Each 64-bit lane packs four 16-bit channel sums. Pairwise addition
-    // produces sums of at most 1020, so no carry crosses the 16-bit channel
-    // boundaries.
-    uint64x2_t sum0_u64 = vpaddq_u64(sum0_lo_u64, sum0_hi_u64);
-    uint64x2_t sum1_u64 = vpaddq_u64(sum1_lo_u64, sum1_hi_u64);
-
-    uint16x8_t lo = vreinterpretq_u16_u64(sum0_u64);
-    uint16x8_t hi = vreinterpretq_u16_u64(sum1_u64);
-
-    return vrshrn_high_n_u16(vrshrn_n_u16(lo, 2), hi, 2);
-  };
-
-  auto res =
-      uint8x16x2_t{vector_path(src_l), vector_path(src_l + 2 * kVectorLength)};
-
-  VecTraits<uint8_t>::store(res, dst_l);
 }
 
 template <int kChannels>
