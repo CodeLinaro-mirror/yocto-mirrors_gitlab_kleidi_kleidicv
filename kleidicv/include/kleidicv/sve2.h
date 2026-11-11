@@ -785,6 +785,44 @@ class SvqvctWrapper {
 
 #endif  // KLEIDICV_TARGET_SME2
 
+// Provides four-vector byte deinterleaving for every scalable SIMD backend.
+KLEIDICV_FORCE_INLINE svuint8x4_t svuzp_wrapper(svuint8x4_t input)
+    KLEIDICV_STREAMING {
+#if KLEIDICV_TARGET_SME2
+  return svuzp_u8_x4(input);
+#else
+  svuint16_t even01 = svuzp1_u16(svreinterpret_u16(svget4(input, 0)),
+                                 svreinterpret_u16(svget4(input, 1)));
+  svuint16_t even23 = svuzp1_u16(svreinterpret_u16(svget4(input, 2)),
+                                 svreinterpret_u16(svget4(input, 3)));
+  svuint16_t odd01 = svuzp2_u16(svreinterpret_u16(svget4(input, 0)),
+                                svreinterpret_u16(svget4(input, 1)));
+  svuint16_t odd23 = svuzp2_u16(svreinterpret_u16(svget4(input, 2)),
+                                svreinterpret_u16(svget4(input, 3)));
+
+  svuint8_t res0 =
+      svuzp1_u8(svreinterpret_u8(even01), svreinterpret_u8(even23));
+  svuint8_t res1 =
+      svuzp2_u8(svreinterpret_u8(even01), svreinterpret_u8(even23));
+  svuint8_t res2 = svuzp1_u8(svreinterpret_u8(odd01), svreinterpret_u8(odd23));
+  svuint8_t res3 = svuzp2_u8(svreinterpret_u8(odd01), svreinterpret_u8(odd23));
+  return svcreate4(res0, res1, res2, res3);
+#endif  // KLEIDICV_TARGET_SME2
+}
+
+// Provides float32 clamping for every scalable SIMD backend.
+KLEIDICV_FORCE_INLINE svfloat32_t
+svclamp_wrapper(svfloat32_t input, svfloat32_t lower,
+                svfloat32_t upper) KLEIDICV_STREAMING {
+#if KLEIDICV_TARGET_SME2
+  return svclamp_f32(input, lower, upper);
+#else
+  svbool_t pg = svptrue_b32();
+  input = svmaxnm_f32_x(pg, input, lower);
+  return svminnm_f32_x(pg, input, upper);
+#endif  // KLEIDICV_TARGET_SME2
+}
+
 }  // namespace KLEIDICV_TARGET_NAMESPACE
 
 #endif  // KLEIDICV_SVE2_H

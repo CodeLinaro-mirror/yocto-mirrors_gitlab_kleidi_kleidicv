@@ -13,7 +13,8 @@ namespace test {
 // status on scope exit, including after a fatal assertion.
 class FloatEnvironment final {
  public:
-  FloatEnvironment(bool default_nan, bool flush_to_zero) {
+  FloatEnvironment(bool default_nan, bool flush_to_zero,
+                   bool alternate_handling = false) {
     constexpr uint64_t kExceptionTraps =
         (uint64_t{0x1F} << 8) | (uint64_t{1} << 15);
     constexpr uint64_t kAlternateHandling = uint64_t{1} << 1;
@@ -25,12 +26,13 @@ class FloatEnvironment final {
     asm volatile("mrs %0, fpcr" : "=r"(saved_fpcr_));
     asm volatile("mrs %0, fpsr" : "=r"(saved_fpsr_));
 
-    // Disable exception traps, alternate handling and input flushing.
+    // Disable exception traps and input flushing, then set the requested modes.
     uint64_t control = saved_fpcr_ & ~(kExceptionTraps | kAlternateHandling |
                                        kFlushInputsToZero | kFlushToZero16 |
                                        kDefaultNaN | kFlushToZero);
     control |= default_nan ? kDefaultNaN : 0;
     control |= flush_to_zero ? kFlushToZero : 0;
+    control |= alternate_handling ? kAlternateHandling : 0;
     asm volatile("msr fpcr, %0" : : "r"(control) : "memory");
   }
 

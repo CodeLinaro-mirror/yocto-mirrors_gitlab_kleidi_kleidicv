@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "framework/array.h"
+#include "framework/float_environment.h"
 #include "framework/generator.h"
 #include "framework/operation.h"
 #include "framework/utils.h"
@@ -430,7 +431,12 @@ TYPED_TEST(FloatConversion, Vector) {
 TYPED_TEST(FloatConversion, Custom) {
   using InputType = typename TypeParam::first_type;
   using OutputType = typename TypeParam::second_type;
-  FloatConversionTest<InputType, OutputType>{}.test_custom();
+  for (bool alternate_handling : {false, true}) {
+    test::FloatEnvironment environment(false, false, alternate_handling);
+    ASSERT_EQ(0, std::fesetround(FE_TONEAREST));
+    SCOPED_TRACE(alternate_handling);
+    FloatConversionTest<InputType, OutputType>{}.test_custom();
+  }
 }
 TYPED_TEST(FloatConversion, SizingFits128VectorSize) {
   using InputType = typename TypeParam::first_type;
