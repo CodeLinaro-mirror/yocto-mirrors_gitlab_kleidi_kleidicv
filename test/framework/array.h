@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 - 2024 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-FileCopyrightText: 2023 - 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 //
 // SPDX-License-Identifier: Apache-2.0
 
@@ -7,6 +7,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -15,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -197,10 +200,27 @@ class Array2D : public TwoDimensional<ElementType> {
     }
   }
 
-  // Compares two instances for (near) equality considering its content
-  // (elements). Returns the location of the first mismatch, if any.
+  // Returns the first mismatch as (row, column), or std::nullopt if all
+  // elements match.
+  //
+  // For floating-point values (lhs from this array, rhs from other):
+  // - Equal values match, including infinities with the same sign.
+  // - NaNs never match. Unequal values involving infinity are mismatches.
+  // - Finite values match when |lhs - rhs| / |rhs| <= threshold.
+  //   If rhs is zero, use |lhs| <= threshold instead.
+  //
+  // Negative or NaN thresholds cause a test failure.
   std::optional<std::tuple<size_t, size_t>> compare_to(
       const Array2D<ElementType> &other, ElementType threshold = 0) const {
+    if (!(threshold >= 0)) {
+      TEST_FAIL_WITH(std::nullopt,
+                     "Comparison threshold must not be negative or NaN.");
+    }
+    using ErrorType = std::conditional_t<std::is_integral_v<ElementType>,
+                                         uintmax_t, ElementType>;
+    // Unary + promotes signed char to int to avoid signed-char lint warnings.
+    const auto error_threshold = static_cast<ErrorType>(+threshold);
+    ErrorType error = 0;
     for (size_t row = 0; row < height(); ++row) {
       for (size_t column = 0; column < width(); ++column) {
         const ElementType *lhs = at(row, column);
@@ -208,18 +228,30 @@ class Array2D : public TwoDimensional<ElementType> {
         if (!lhs || !rhs) {
           return std::make_tuple(row, column);
         }
-        ElementType error;
-        if constexpr (std::is_integral<ElementType>::value) {
-          error = static_cast<ElementType>(
-              abs(static_cast<int64_t>(lhs[0]) - static_cast<int64_t>(rhs[0])));
-        } else {
-          if (rhs[0] == 0.0) {
-            error = lhs[0];
-          } else {
-            error = std::abs((lhs[0] - rhs[0]) / rhs[0]);
-          }
+        if (lhs[0] == rhs[0]) {
+          continue;
         }
-        if (error > threshold) {
+        if constexpr (std::is_integral_v<ElementType>) {
+          // Compare first: negative values become large unsigned values.
+          const auto [lower, upper] =
+              std::pair<ErrorType, ErrorType>{std::minmax(lhs[0], rhs[0])};
+          error = upper - lower;
+        } else if (!std::isfinite(lhs[0]) || !std::isfinite(rhs[0])) {
+          // NaNs and unequal infinities are mismatches.
+          return std::make_tuple(row, column);
+        } else if (rhs[0] == 0) {
+          // Use |lhs - 0| = |lhs| to avoid dividing by zero.
+          error = std::abs(lhs[0]);
+        } else if (std::signbit(lhs[0]) != std::signbit(rhs[0])) {
+          // For opposite signs, |lhs - rhs| = |lhs| + |rhs|, so
+          // |(lhs - rhs) / rhs| = (|lhs| + |rhs|) / |rhs| = |lhs / rhs| + 1.
+          // This avoids overflowing the subtraction lhs - rhs.
+          error = std::abs(lhs[0] / rhs[0]) + 1;
+        } else {
+          // With matching signs, lhs - rhs cannot overflow.
+          error = std::abs((lhs[0] - rhs[0]) / rhs[0]);
+        }
+        if (error > error_threshold) {
           return std::make_tuple(row, column);
         }
       }

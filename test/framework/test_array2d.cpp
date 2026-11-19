@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 - 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-FileCopyrightText: 2023 - 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 //
 // SPDX-License-Identifier: Apache-2.0
 
@@ -304,6 +304,117 @@ TEST(Array2D, ExpectEq_NotEqual_Data) {
   };
 
   EXPECT_FATAL_FAILURE(Test::test(), "Mismatch at (row=0, col=0): 0 vs 0x2a.");
+}
+
+// Tests signed-byte differences that cannot be represented by int8_t.
+TEST(Array2D, CompareSignedDifference) {
+  test::Array2D<int8_t> lhs{1, 1};
+  test::Array2D<int8_t> rhs{1, 1};
+  lhs.fill(0);
+  rhs.fill(-128);
+  EXPECT_TRUE(lhs.compare_to(rhs));
+  EXPECT_TRUE(rhs.compare_to(lhs));
+  EXPECT_TRUE(lhs.compare_to(rhs, 127));
+  rhs.fill(-127);
+  EXPECT_FALSE(lhs.compare_to(rhs, 127));
+}
+
+// Tests full-range integer differences and exact comparisons near UINT64_MAX.
+TEST(Array2D, CompareIntegerLimits) {
+  constexpr auto kSignedMax = std::numeric_limits<int64_t>::max();
+  test::Array2D<int64_t> signed_lhs{1, 1};
+  test::Array2D<int64_t> signed_rhs{1, 1};
+  signed_lhs.fill(std::numeric_limits<int64_t>::lowest());
+  signed_rhs.fill(kSignedMax);
+  EXPECT_TRUE(signed_lhs.compare_to(signed_rhs, kSignedMax));
+  EXPECT_TRUE(signed_rhs.compare_to(signed_lhs, kSignedMax));
+
+  constexpr auto kUnsignedMax = std::numeric_limits<uint64_t>::max();
+  test::Array2D<uint64_t> unsigned_lhs{1, 1};
+  test::Array2D<uint64_t> unsigned_rhs{1, 1};
+  unsigned_lhs.fill(0);
+  unsigned_rhs.fill(kUnsignedMax);
+  EXPECT_TRUE(unsigned_lhs.compare_to(unsigned_rhs, 1));
+  EXPECT_FALSE(unsigned_lhs.compare_to(unsigned_rhs, kUnsignedMax));
+  unsigned_lhs.fill(kUnsignedMax - 1);
+  EXPECT_TRUE(unsigned_lhs.compare_to(unsigned_rhs));
+  EXPECT_FALSE(unsigned_lhs.compare_to(unsigned_rhs, 1));
+}
+
+// Tests floating-point tolerance boundaries and the first mismatch location.
+TEST(Array2D, CompareFloat) {
+  constexpr auto kMax = std::numeric_limits<float>::max();
+  constexpr auto kTiny = std::numeric_limits<float>::denorm_min();
+  test::Array2D<float> lhs{2, 3, 1};
+  test::Array2D<float> rhs{2, 3};
+  lhs.set(0, 0, {-0.0F, kTiny});
+  lhs.set(1, 0, {3, -1});
+  lhs.set(2, 0, {-kMax, 0});
+  rhs.set(0, 0, {0, 0});
+  rhs.set(1, 0, {2, 0});
+  rhs.set(2, 0, {kMax, 0});
+  // Errors in row order: 0, kTiny, 0.5, 1, 2, 0.
+  EXPECT_FALSE(lhs.compare_to(rhs, 2));
+  EXPECT_FALSE(rhs.compare_to(lhs, 2));
+  EXPECT_EQ(lhs.compare_to(rhs, 1), std::make_tuple(2, 0));
+  EXPECT_EQ(lhs.compare_to(rhs, 0.5F), std::make_tuple(1, 1));
+  EXPECT_EQ(lhs.compare_to(rhs, kTiny), std::make_tuple(1, 0));
+  EXPECT_EQ(lhs.compare_to(rhs), std::make_tuple(0, 1));
+
+  test::Array2D<double> double_lhs{1, 1};
+  test::Array2D<double> double_rhs{1, 1};
+  double_lhs.fill(-std::numeric_limits<double>::max());
+  double_rhs.fill(std::numeric_limits<double>::max());
+  EXPECT_FALSE(double_lhs.compare_to(double_rhs, 2));
+  EXPECT_TRUE(double_lhs.compare_to(double_rhs, 1));
+}
+
+// Tests empty arrays, NaNs, and equal or unequal infinities.
+TEST(Array2D, CompareFloatSpecialValues) {
+  constexpr auto kInf = std::numeric_limits<float>::infinity();
+  constexpr auto kNaN = std::numeric_limits<float>::quiet_NaN();
+  test::Array2D<float> empty;
+  EXPECT_FALSE(empty.compare_to(empty));
+
+  test::Array2D<float> lhs{1, 1};
+  test::Array2D<float> rhs{1, 1};
+  lhs.fill(kInf);
+  rhs.fill(kInf);
+  EXPECT_FALSE(lhs.compare_to(rhs));
+  lhs.fill(-kInf);
+  rhs.fill(-kInf);
+  EXPECT_FALSE(lhs.compare_to(rhs));
+  lhs.fill(kInf);
+  EXPECT_TRUE(lhs.compare_to(rhs, kInf));
+  lhs.fill(0);
+  EXPECT_TRUE(lhs.compare_to(rhs, kInf));
+  EXPECT_TRUE(rhs.compare_to(lhs, kInf));
+  lhs.fill(kNaN);
+  rhs.fill(kNaN);
+  EXPECT_TRUE(lhs.compare_to(rhs));
+  rhs.fill(0);
+  EXPECT_TRUE(lhs.compare_to(rhs));
+  EXPECT_TRUE(rhs.compare_to(lhs));
+}
+
+// Tests that invalid thresholds fail even when the array values are equal.
+TEST(Array2D, CompareInvalidThreshold) {
+  struct Test {
+    static void integer() {
+      test::Array2D<int8_t> array{1, 1};
+      array.fill(0);
+      array.compare_to(array, -1);
+    }
+    static void floating(float threshold) {
+      test::Array2D<float> array{1, 1};
+      array.fill(0);
+      array.compare_to(array, threshold);
+    }
+  };
+  EXPECT_FATAL_FAILURE(Test::integer(), "Comparison threshold");
+  EXPECT_FATAL_FAILURE(Test::floating(-1), "Comparison threshold");
+  EXPECT_FATAL_FAILURE(Test::floating(std::numeric_limits<float>::quiet_NaN()),
+                       "Comparison threshold");
 }
 
 // Tests that EXPECT_NE_ARRAY2D() macro works for equal objects.
