@@ -236,13 +236,16 @@ class Array2D : public TwoDimensional<ElementType> {
           const auto [lower, upper] =
               std::pair<ErrorType, ErrorType>{std::minmax(lhs[0], rhs[0])};
           error = upper - lower;
-        } else if (!std::isfinite(lhs[0]) || !std::isfinite(rhs[0])) {
+        } else if (
+            // Unary + promotes __fp16 to float for std::isfinite and
+            // std::signbit, which reject __fp16 in NDK r27c's libc++.
+            !std::isfinite(+lhs[0]) || !std::isfinite(+rhs[0])) {
           // NaNs and unequal infinities are mismatches.
           return std::make_tuple(row, column);
         } else if (rhs[0] == 0) {
           // Use |lhs - 0| = |lhs| to avoid dividing by zero.
           error = std::abs(lhs[0]);
-        } else if (std::signbit(lhs[0]) != std::signbit(rhs[0])) {
+        } else if (std::signbit(+lhs[0]) != std::signbit(+rhs[0])) {
           // For opposite signs, |lhs - rhs| = |lhs| + |rhs|, so
           // |(lhs - rhs) / rhs| = (|lhs| + |rhs|) / |rhs| = |lhs / rhs| + 1.
           // This avoids overflowing the subtraction lhs - rhs.
