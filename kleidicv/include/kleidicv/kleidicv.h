@@ -2798,6 +2798,10 @@ KLEIDICV_API_DECLARATION(kleidicv_remap_s16point5_u16, const uint16_t *src,
 /// dimensions are considered border. Zero width or height `src` is not
 /// supported.
 ///
+/// Nearest-neighbor interpolation rounds source coordinates to the nearest
+/// integer, with ties to even, independently of the floating-point rounding
+/// mode.
+///
 /// @param src            Pointer to the source data. Must be non-null.
 /// @param src_stride     Distance in bytes from the start of one row to the
 ///                       start of the next row for the source data. Must
@@ -2923,6 +2927,10 @@ kleidicv_error_t kleidicv_scharr_interleaved_s16_u8_sme(
 ///
 /// `src` and `dst` dimensions may be different. Number of elements is limited
 /// to @ref KLEIDICV_MAX_IMAGE_PIXELS.
+///
+/// Nearest-neighbor interpolation rounds the calculated source coordinates
+/// to the nearest integer, with ties to even. This rounding step is independent
+/// of the floating-point rounding mode.
 ///
 /// @param src            Pointer to the source data. Must be non-null.
 /// @param src_stride     Distance in bytes from the start of one row to the

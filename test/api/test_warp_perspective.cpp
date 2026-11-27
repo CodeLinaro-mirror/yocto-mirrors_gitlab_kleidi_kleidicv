@@ -6,12 +6,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cfenv>
 #include <climits>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <utility>
 
 #include "framework/array.h"
+#include "framework/float_environment.h"
 #include "framework/generator.h"
 #include "framework/utils.h"
 #include "kleidicv/ctypes.h"
@@ -322,6 +325,8 @@ class WarpPerspectiveBase : public test::ThreadValidation {
                                  kleidicv_border_type_t border_type,
                                  const ScalarType *border_value,
                                  test::Array2D<ScalarType> &expected) {
+    test::FloatEnvironment environment(false, false);
+    ASSERT_EQ(0, std::fesetround(FE_TONEAREST));
     auto get_src = [&](ptrdiff_t x, ptrdiff_t y) {
       return get_array2d_element_or_border(src, x, y, border_type,
                                            border_value);
@@ -337,12 +342,14 @@ class WarpPerspectiveBase : public test::ThreadValidation {
               inv_w * (transform[0] * dx + transform[1] * dy + transform[2]);
           float fy =
               inv_w * (transform[3] * dx + transform[4] * dy + transform[5]);
+          // Round with ties to even as the rounding mode is explicitly set at
+          // function entry.
           ptrdiff_t ix = static_cast<ptrdiff_t>(std::max<double>(
               INT_MIN,
-              std::min<double>(std::round(fx), KLEIDICV_MAX_IMAGE_PIXELS)));
+              std::min<double>(std::nearbyint(fx), KLEIDICV_MAX_IMAGE_PIXELS)));
           ptrdiff_t iy = static_cast<ptrdiff_t>(std::max<double>(
               INT_MIN,
-              std::min<double>(std::round(fy), KLEIDICV_MAX_IMAGE_PIXELS)));
+              std::min<double>(std::nearbyint(fy), KLEIDICV_MAX_IMAGE_PIXELS)));
           for (size_t ch = 0; ch < src.channels(); ++ch) {
             *expected.at(y, x * src.channels() + ch) = get_src(ix, iy)[ch];
           }
@@ -386,6 +393,52 @@ class WarpPerspectiveNearest
 
 using WarpPerspectiveElementTypes = ::testing::Types<uint8_t>;
 TYPED_TEST_SUITE(WarpPerspectiveNearest, WarpPerspectiveElementTypes);
+
+TYPED_TEST(WarpPerspectiveNearest, TiesToEven) {
+  const std::pair<float, ptrdiff_t> coordinates[] = {
+      {-1.5F, -2}, {std::nextafterf(-0.5F, -1.0F), -1},
+      {-0.5F, 0},  {std::nextafterf(-0.5F, 0.0F), 0},
+      {0.0F, 0},   {std::nextafterf(0.5F, 0.0F), 0},
+      {0.5F, 0},   {std::nextafterf(0.5F, 1.0F), 1},
+      {1.5F, 2},   {2.5F, 2},
+      {3.5F, 4},   {4.5F, 4},
+      {5.5F, 6},   {6.5F, 6},
+  };
+  constexpr size_t kSourceDimension = 6;
+  const size_t dst_width = 4 * test::Options::vector_lanes<float>() + 1;
+  test::Array2D<TypeParam> source{kSourceDimension, kSourceDimension, 3};
+  for (size_t y = 0; y < kSourceDimension; ++y) {
+    for (size_t x = 0; x < kSourceDimension; ++x) {
+      *source.at(y, x) = static_cast<TypeParam>(y * kSourceDimension + x);
+    }
+  }
+  test::Array2D<TypeParam> actual{dst_width, 2, 3}, expected{dst_width, 2, 3};
+  for (auto [border_type, border_value] : get_borders<TypeParam>()) {
+    for (auto [coordinate, rounded] : coordinates) {
+      SCOPED_TRACE(coordinate);
+      for (size_t axis : {0, 1}) {
+        SCOPED_TRACE(axis);
+
+        // Map every destination pixel to (coordinate, 0) when axis == 0,
+        // or (0, coordinate) when axis == 1, with a constant denominator of 1.
+        // This isolates coordinate rounding from perspective arithmetic.
+        float transform[9] = {};
+        transform[axis * 3 + 2] = coordinate;
+        transform[8] = 1.0F;
+
+        expected.fill(*get_array2d_element_or_border(
+            source, axis == 0 ? rounded : 0, axis == 1 ? rounded : 0,
+            border_type, border_value));
+        kleidicv_error_t result = kleidicv_warp_perspective_u8(
+            source.data(), source.stride(), kSourceDimension, kSourceDimension,
+            actual.data(), actual.stride(), dst_width, 2, transform, 1,
+            KLEIDICV_INTERPOLATION_NEAREST, border_type, border_value);
+        ASSERT_EQ(KLEIDICV_OK, result);
+        EXPECT_EQ_ARRAY2D(actual, expected);
+      }
+    }
+  }
+}
 
 TYPED_TEST(WarpPerspectiveNearest, IdentityNoPadding) {
   size_t src_w = 3 * test::Options::vector_lanes<TypeParam>() - 1;

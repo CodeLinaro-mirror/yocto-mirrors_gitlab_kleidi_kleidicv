@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-FileCopyrightText: 2025 - 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 //
 // SPDX-License-Identifier: Apache-2.0
 
@@ -337,16 +337,15 @@ inline uint32x4_t lerp_2d(float32x4_t xfrac, float32x4_t yfrac, float32x4_t a,
 }
 
 template <typename ScalarType, bool IsLarge, size_t Channels>
-void transform_pixels_replicate(float32x4_t xf, float32x4_t yf,
-                                uint32x4_t v_xmax, uint32x4_t v_ymax,
+void transform_pixels_replicate(uint32x4_t x, uint32x4_t y, uint32x4_t v_xmax,
+                                uint32x4_t v_ymax,
                                 uint32x4_t v_src_element_stride,
                                 Rows<const ScalarType> src_rows,
                                 Columns<ScalarType> dst) {
-  // Round to nearest, with Ties To Away (i.e. round 0.5 up)
-  // Clamp coordinates to within the dimensions of the source image
-  // (vcvtaq already converted negative values to 0)
-  uint32x4_t x = vminq_u32(vcvtaq_u32_f32(xf), v_xmax);
-  uint32x4_t y = vminq_u32(vcvtaq_u32_f32(yf), v_ymax);
+  // Clamp coordinates to within the dimensions of the source image.
+  // The caller must already handle negative values.
+  x = vminq_u32(x, v_xmax);
+  y = vminq_u32(y, v_ymax);
   if constexpr (Channels == 2) {
     // Multiply x with the number of channels
     x = vshlq_n_u32(x, 1);
@@ -406,19 +405,12 @@ static const ScalarType* get_src_or_border_large(
 }
 
 template <typename ScalarType, bool IsLarge, size_t Channels>
-void transform_pixels_constant(float32x4_t xf, float32x4_t yf,
-                               uint32x4_t v_xmax, uint32x4_t v_ymax,
+void transform_pixels_constant(uint32x4_t x, uint32x4_t y, uint32x4_t v_xmax,
+                               uint32x4_t v_ymax,
                                uint32x4_t v_src_element_stride,
                                Rows<const ScalarType> src_rows,
                                Columns<ScalarType> dst,
                                const ScalarType* border_values) {
-  // Convert coordinates to integers.
-  // Negative numbers will become large positive numbers.
-  // Since the source width and height is known to be <=2^24 these large
-  // positive numbers will always be treated as outside the source image
-  // bounds.
-  uint32x4_t x = vreinterpretq_u32_s32(vcvtaq_s32_f32(xf));
-  uint32x4_t y = vreinterpretq_u32_s32(vcvtaq_s32_f32(yf));
   uint32x4_t in_range = vandq_u32(vcleq_u32(x, v_xmax), vcleq_u32(y, v_ymax));
 
   // Copy pixels from source
@@ -496,13 +488,23 @@ void transform_pixels(float32x4_t xf, float32x4_t yf, uint32x4_t v_xmax,
                       uint32x4_t v_ymax, uint32x4_t v_src_element_stride,
                       Rows<const ScalarType> src_rows, Columns<ScalarType> dst,
                       [[maybe_unused]] const ScalarType* border_values) {
+  // Round source coordinates to the nearest integer, with ties to even.
   if constexpr (Border == KLEIDICV_BORDER_TYPE_REPLICATE) {
+    // Unsigned conversion saturates negative values to 0 as well.
+    uint32x4_t x = vcvtnq_u32_f32(xf);
+    uint32x4_t y = vcvtnq_u32_f32(yf);
     transform_pixels_replicate<ScalarType, IsLarge, Channels>(
-        xf, yf, v_xmax, v_ymax, v_src_element_stride, src_rows, dst);
+        x, y, v_xmax, v_ymax, v_src_element_stride, src_rows, dst);
   } else {
     static_assert(Border == KLEIDICV_BORDER_TYPE_CONSTANT);
+    // Reinterpret casting negative coordinates to large unsigned integers.
+    // Since the source width and height is known to be <=2^24 these large
+    // positive numbers will always be treated as outside the source image
+    // bounds.
+    uint32x4_t x = vreinterpretq_u32_s32(vcvtnq_s32_f32(xf));
+    uint32x4_t y = vreinterpretq_u32_s32(vcvtnq_s32_f32(yf));
     transform_pixels_constant<ScalarType, IsLarge, Channels>(
-        xf, yf, v_xmax, v_ymax, v_src_element_stride, src_rows, dst,
+        x, y, v_xmax, v_ymax, v_src_element_stride, src_rows, dst,
         border_values);
   }
 }

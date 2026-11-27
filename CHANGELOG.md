@@ -39,6 +39,7 @@ This changelog aims to follow the guiding principles of
   INTER_LINEAR/INTER_AREA shortcut now requires exact 2:1 dimensions.
 - `kleidicv_rgb_to_yuv_u8_sme` now uses SME dispatch for YUV444 and YUV422
   conversions as well as YUV420 planar conversions.
+- Remap's rounding mode was changed to be ties to even to align it with OpenCV's expectations.
 
 ## 26.09 - 2026-09-30
 

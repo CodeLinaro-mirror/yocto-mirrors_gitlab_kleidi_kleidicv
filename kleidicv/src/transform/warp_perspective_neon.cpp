@@ -104,21 +104,12 @@ void transform_operation(Rows<const ScalarType> src_rows, size_t src_width,
       static const size_t kStep = VecTraits<float>::num_lanes();
       LoopUnroll2<TryToAvoidTailLoop> loop{dst_width, kStep};
       if constexpr (Inter == KLEIDICV_INTERPOLATION_NEAREST) {
-        if constexpr (Border == KLEIDICV_BORDER_TYPE_REPLICATE) {
-          loop.unroll_once([&](size_t x) {
-            auto &&[xf, yf] = calculate_coordinates(x);
-            transform_pixels_replicate<ScalarType, IsLarge, Channels>(
-                xf, yf, v_xmax, v_ymax, v_src_stride, src_rows, dst.at(x));
-          });
-        } else {
-          static_assert(Border == KLEIDICV_BORDER_TYPE_CONSTANT);
-          loop.unroll_once([&](size_t x) {
-            auto &&[xf, yf] = calculate_coordinates(x);
-            transform_pixels_constant<ScalarType, IsLarge, Channels>(
-                xf, yf, v_xmax, v_ymax, v_src_stride, src_rows, dst.at(x),
-                border_values);
-          });
-        }
+        loop.unroll_once([&](size_t x) {
+          auto &&[xf, yf] = calculate_coordinates(x);
+          transform_pixels<ScalarType, IsLarge, Channels, Border>(
+              xf, yf, v_xmax, v_ymax, v_src_stride, src_rows, dst.at(x),
+              border_values);
+        });
       } else {
         static_assert(Inter == KLEIDICV_INTERPOLATION_LINEAR);
         loop.unroll_four_times([&](size_t _x) {

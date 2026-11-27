@@ -233,6 +233,48 @@ bool test_remap_f32(int index, RecreatedMessageQueue& request_queue,
   return false;
 }
 
+template <class ScalarType, int Format, int BorderMode>
+bool test_remap_f32_nearest_rounding(int index,
+                                     RecreatedMessageQueue& request_queue,
+                                     RecreatedMessageQueue& reply_queue) {
+  const float coordinates[] = {-0.5F,
+                               0.0F,
+                               std::nextafterf(0.5F, 0.0F),
+                               0.5F,
+                               std::nextafterf(0.5F, 1.0F),
+                               1.5F,
+                               2.5F,
+                               3.5F,
+                               4.5F};
+  // Nine columns exercise OpenCV's vector conversion and scalar tail, and
+  // exceed KleidiCV's minimum destination width of four.
+  constexpr int kWidth = sizeof(coordinates) / sizeof(coordinates[0]);
+  constexpr int kHeight = 2;
+  cv::Mat map_mat(kHeight * 2, kWidth, CV_32FC1, cv::Scalar(0));
+  cv::Mat mapx_mat = map_mat.rowRange(0, kHeight);
+  cv::Mat mapy_mat = map_mat.rowRange(kHeight, map_mat.rows);
+  for (int i = 0; i < kWidth; ++i) {
+    // Test x and y rounding independently, second row of mapx and first row of
+    // mapy is kept all zero.
+    mapx_mat.at<float>(0, i) = coordinates[i];
+    mapy_mat.at<float>(1, i) = coordinates[i];
+  }
+
+  cv::Mat actual_mat =
+      exec_remap_f32<ScalarType, Format, cv::INTER_NEAREST, BorderMode, 12321>(
+          map_mat);
+  cv::Mat expected_mat =
+      get_expected_from_subordinate(index, request_queue, reply_queue, map_mat);
+  if (are_matrices_different<ScalarType>(0, actual_mat, expected_mat)) {
+    cv::Mat source_mat = get_source_mat<ScalarType, CV_MAT_CN(Format)>(Format);
+    fail_print_matrices(kHeight, kWidth, source_mat, actual_mat, expected_mat);
+    std::cout << "=== mapx_mat:\n" << mapx_mat << "\n\n";
+    std::cout << "=== mapy_mat:\n" << mapy_mat << "\n\n";
+    return true;
+  }
+  return false;
+}
+
 #endif
 
 template <typename T>
@@ -371,6 +413,15 @@ std::vector<test>& remap_tests_get() {
     TEST("RemapF32 uint16 Replicate Nearest 2ch", (test_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_REPLICATE, 0>), (exec_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_REPLICATE, 0>)),
     TEST("RemapF32 uint8 Constant Nearest 2ch", (test_remap_f32<uint8_t, CV_8UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>), (exec_remap_f32<uint8_t, CV_8UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
     TEST("RemapF32 uint16 Constant Nearest 2ch", (test_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 123210>), (exec_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 123210>)),
+
+    TEST("RemapF32 uint8 Replicate Nearest rounding 1ch", (test_remap_f32_nearest_rounding<uint8_t, CV_8UC1, cv::BORDER_REPLICATE>), (exec_remap_f32<uint8_t, CV_8UC1, cv::INTER_NEAREST, cv::BORDER_REPLICATE, 12321>)),
+    TEST("RemapF32 uint16 Replicate Nearest rounding 1ch", (test_remap_f32_nearest_rounding<uint16_t, CV_16UC1, cv::BORDER_REPLICATE>), (exec_remap_f32<uint16_t, CV_16UC1, cv::INTER_NEAREST, cv::BORDER_REPLICATE, 12321>)),
+    TEST("RemapF32 uint8 Constant Nearest rounding 1ch", (test_remap_f32_nearest_rounding<uint8_t, CV_8UC1, cv::BORDER_CONSTANT>), (exec_remap_f32<uint8_t, CV_8UC1, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
+    TEST("RemapF32 uint16 Constant Nearest rounding 1ch", (test_remap_f32_nearest_rounding<uint16_t, CV_16UC1, cv::BORDER_CONSTANT>), (exec_remap_f32<uint16_t, CV_16UC1, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
+    TEST("RemapF32 uint8 Replicate Nearest rounding 2ch", (test_remap_f32_nearest_rounding<uint8_t, CV_8UC2, cv::BORDER_REPLICATE>), (exec_remap_f32<uint8_t, CV_8UC2, cv::INTER_NEAREST, cv::BORDER_REPLICATE, 12321>)),
+    TEST("RemapF32 uint16 Replicate Nearest rounding 2ch", (test_remap_f32_nearest_rounding<uint16_t, CV_16UC2, cv::BORDER_REPLICATE>), (exec_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_REPLICATE, 12321>)),
+    TEST("RemapF32 uint8 Constant Nearest rounding 2ch", (test_remap_f32_nearest_rounding<uint8_t, CV_8UC2, cv::BORDER_CONSTANT>), (exec_remap_f32<uint8_t, CV_8UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
+    TEST("RemapF32 uint16 Constant Nearest rounding 2ch", (test_remap_f32_nearest_rounding<uint16_t, CV_16UC2, cv::BORDER_CONSTANT>), (exec_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
 
     TEST("RemapF32 Linear uint8 accuracy", test_remap_f32_linear_accuracy<uint8_t>, exec_remap_f32_linear_accuracy<uint8_t>),
     TEST("RemapF32 Linear uint16 accuracy", test_remap_f32_linear_accuracy<uint16_t>, exec_remap_f32_linear_accuracy<uint16_t>)

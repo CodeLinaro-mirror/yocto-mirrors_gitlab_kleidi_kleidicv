@@ -22,10 +22,10 @@ KLEIDICV_MULTIVERSION_C_API_WITHOUT_SME(
     kleidicv_remap_s16point5_u16, &kleidicv::neon::remap_s16point5<uint16_t>,
     &kleidicv::sve2::remap_s16point5<uint16_t>);
 
-KLEIDICV_MULTIVERSION_C_API_WITHOUT_SME(kleidicv_remap_f32_u8,
-                                        &kleidicv::neon::remap_f32<uint8_t>,
-                                        &kleidicv::sve2::remap_f32<uint8_t>);
+KLEIDICV_MULTIVERSION_C_API_WITHOUT_SME(
+    kleidicv_remap_f32_u8, &kleidicv::neon::remap_f32<uint8_t>,
+    KLEIDICV_SVE2_IMPL_IF(&kleidicv::sve2::remap_f32<uint8_t>));
 
-KLEIDICV_MULTIVERSION_C_API_WITHOUT_SME(kleidicv_remap_f32_u16,
-                                        &kleidicv::neon::remap_f32<uint16_t>,
-                                        &kleidicv::sve2::remap_f32<uint16_t>);
+KLEIDICV_MULTIVERSION_C_API_WITHOUT_SME(
+    kleidicv_remap_f32_u16, &kleidicv::neon::remap_f32<uint16_t>,
+    KLEIDICV_SVE2_IMPL_IF(&kleidicv::sve2::remap_f32<uint16_t>));

@@ -36,25 +36,22 @@ svuint32x2_t calculate_nearest_coordinates(svfloat32x2_t coords,
                                            svuint32_t sv_xmax,
                                            svuint32_t sv_ymax) {
   svbool_t pg_all32 = svptrue_b32();
-  svfloat32_t xf = svget2(coords, 0);
-  svfloat32_t yf = svget2(coords, 1);
+  // Round to the nearest integer, with ties to even, before conversion.
+  svfloat32_t xf = svrintn_f32_x(pg_all32, svget2(coords, 0));
+  svfloat32_t yf = svrintn_f32_x(pg_all32, svget2(coords, 1));
 
   svuint32_t xi, yi;
   if constexpr (Border == KLEIDICV_BORDER_TYPE_CONSTANT) {
-    // Round to the nearest integer
-    xi = svreinterpret_u32_s32(
-        svcvt_s32_f32_x(pg_all32, svrinta_f32_x(pg_all32, xf)));
-    yi = svreinterpret_u32_s32(
-        svcvt_s32_f32_x(pg_all32, svrinta_f32_x(pg_all32, yf)));
+    // Reinterpret casting negative coordinates to large unsigned integers.
+    // Since the source width and height is known to be <=2^24 these large
+    // positive numbers will always be treated as outside the source image
+    // bounds.
+    xi = svreinterpret_u32_s32(svcvt_s32_f32_x(pg_all32, xf));
+    yi = svreinterpret_u32_s32(svcvt_s32_f32_x(pg_all32, yf));
   } else {
-    // Round to the nearest integer, clamp it to within the dimensions of
-    // the source image (negative values are already saturated to 0)
-    xi = svmin_x(pg_all32,
-                 svcvt_u32_f32_x(pg_all32, svadd_n_f32_x(pg_all32, xf, 0.5F)),
-                 sv_xmax);
-    yi = svmin_x(pg_all32,
-                 svcvt_u32_f32_x(pg_all32, svadd_n_f32_x(pg_all32, yf, 0.5F)),
-                 sv_ymax);
+    // Clamp to the source image (unsigned conversion saturates negatives to 0).
+    xi = svmin_x(pg_all32, svcvt_u32_f32_x(pg_all32, xf), sv_xmax);
+    yi = svmin_x(pg_all32, svcvt_u32_f32_x(pg_all32, yf), sv_ymax);
   }
   return svcreate2(xi, yi);
 }

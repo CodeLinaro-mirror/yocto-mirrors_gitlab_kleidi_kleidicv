@@ -6,11 +6,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cfenv>
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
+#include <utility>
 
 #include "framework/array.h"
+#include "framework/float_environment.h"
 #include "framework/generator.h"
 #include "framework/utils.h"
 #include "kleidicv/ctypes.h"
@@ -1185,6 +1189,8 @@ class RemapF32 : public testing::Test {
                                  const ScalarType *border_value,
                                  kleidicv_interpolation_type_t interpolation,
                                  test::Array2D<ScalarType> &expected) {
+    test::FloatEnvironment environment(false, false);
+    ASSERT_EQ(0, std::fesetround(FE_TONEAREST));
     auto get_src = [&](ptrdiff_t x, ptrdiff_t y, size_t ch) {
       return get_array2d_element_or_border(src, x, y, ptrdiff_t(ch),
                                            border_type, border_value);
@@ -1220,13 +1226,15 @@ class RemapF32 : public testing::Test {
           }
         } else {
           assert(interpolation == KLEIDICV_INTERPOLATION_NEAREST);
+          // Round with ties to even as the rounding mode is explicitly set at
+          // function entry.
           ptrdiff_t ix = static_cast<ptrdiff_t>(std::max<float>(
               INT_MIN,
-              std::min<float>(std::round(x),
+              std::min<float>(std::nearbyint(x),
                               static_cast<float>(KLEIDICV_MAX_IMAGE_PIXELS))));
           ptrdiff_t iy = static_cast<ptrdiff_t>(std::max<float>(
               INT_MIN,
-              std::min<float>(std::round(y),
+              std::min<float>(std::nearbyint(y),
                               static_cast<float>(KLEIDICV_MAX_IMAGE_PIXELS))));
           for (size_t ch = 0; ch < src.channels(); ++ch) {
             *expected.at(row, column * src.channels() + ch) =
@@ -1240,6 +1248,58 @@ class RemapF32 : public testing::Test {
 
 using RemapF32ElementTypes = ::testing::Types<uint8_t, uint16_t>;
 TYPED_TEST_SUITE(RemapF32, RemapF32ElementTypes);
+
+TYPED_TEST(RemapF32, NearestTiesToEven) {
+  const std::pair<float, ptrdiff_t> coordinates[] = {
+      {-1.5F, -2}, {std::nextafterf(-0.5F, -1.0F), -1},
+      {-0.5F, 0},  {std::nextafterf(-0.5F, 0.0F), 0},
+      {0.0F, 0},   {std::nextafterf(0.5F, 0.0F), 0},
+      {0.5F, 0},   {std::nextafterf(0.5F, 1.0F), 1},
+      {1.5F, 2},   {2.5F, 2},
+      {3.5F, 4},   {4.5F, 4},
+      {5.5F, 6},   {6.5F, 6},
+  };
+  constexpr size_t kSize = 6;
+  // Exercise unrolled vectors and a tail at every supported vector length.
+  const size_t width =
+      4 * test::Options::vector_lanes<float>() + std::size(coordinates) + 1;
+  for (size_t channels : {1, 2}) {
+    test::Array2D<TypeParam> source{kSize * channels, kSize, 3, channels};
+    for (size_t y = 0; y < kSize; ++y) {
+      for (size_t x = 0; x < kSize * channels; ++x) {
+        *source.at(y, x) = static_cast<TypeParam>(y * kSize * channels + x);
+      }
+    }
+    test::Array2D<float> mapx{width, 2, 3}, mapy{width, 2, 3};
+    mapx.fill(0);
+    mapy.fill(0);
+    for (size_t x = 0; x < width; ++x) {
+      // Test each axis independently, keeping the other coordinate at zero.
+      *mapx.at(0, x) = coordinates[x % std::size(coordinates)].first;
+      *mapy.at(1, x) = coordinates[x % std::size(coordinates)].first;
+    }
+    for (auto [border_type, border_value] : get_borders<TypeParam>()) {
+      test::Array2D<TypeParam> actual{width * channels, 2, 3, channels};
+      test::Array2D<TypeParam> expected{width * channels, 2, 3, channels};
+      for (size_t x = 0; x < width; ++x) {
+        ptrdiff_t rounded = coordinates[x % std::size(coordinates)].second;
+        for (size_t ch = 0; ch < channels; ++ch) {
+          *expected.at(0, x * channels + ch) = *get_array2d_element_or_border(
+              source, rounded, 0, ch, border_type, border_value);
+          *expected.at(1, x * channels + ch) = *get_array2d_element_or_border(
+              source, 0, rounded, ch, border_type, border_value);
+        }
+      }
+      kleidicv_error_t result = remap_f32<TypeParam>()(
+          source.data(), source.stride(), kSize, kSize, actual.data(),
+          actual.stride(), width, 2, channels, mapx.data(), mapx.stride(),
+          mapy.data(), mapy.stride(), KLEIDICV_INTERPOLATION_NEAREST,
+          border_type, border_value);
+      ASSERT_EQ(KLEIDICV_OK, result);
+      EXPECT_EQ_ARRAY2D(actual, expected);
+    }
+  }
+}
 
 TYPED_TEST(RemapF32, RandomNoPadding) {
   size_t src_w = 3 * test::Options::vector_lanes<TypeParam>() - 1;
