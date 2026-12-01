@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <vector>
 
 #include "framework/utils.h"
 #include "kleidicv/kleidicv.h"
@@ -719,6 +720,37 @@ TEST_P(ResizeLinearU8, GenericDownsizeTiny3) {
   size_t src_width = (32 + channels - 1) / channels;
   size_t dst_width = (12 + channels - 1) / channels;
   do_large_dimensions_test<uint8_t>(src_width, 3, dst_width, 2, channels);
+}
+
+TEST(ResizeLinearU8_3ch, GenericDownsizeRGBLookupBoundary) {
+  // The first three cases straddle the 2.8 cutoff. The last exercises a tail.
+  constexpr size_t widths[][2] = {
+      {559, 200}, {560, 200}, {561, 200}, {570, 193}};
+  for (const auto &[src_width, dst_width] : widths) {
+    SCOPED_TRACE(src_width);
+    do_large_dimensions_test<uint8_t>(src_width, 13, dst_width, 10, 3);
+  }
+}
+
+TEST_P(ResizeLinearU8, GenericDownsizeWideLookupOffsets) {
+  // A 5:2 reduction needs source bytes beyond offset 255 for a wide output
+  // vector. The final block is partial even with a single channel.
+  constexpr size_t dst_width = 258;
+  constexpr size_t src_width = dst_width * 5 / 2;
+  const size_t channels = GetParam();
+  std::vector<uint8_t> src(src_width * channels), dst(dst_width * channels),
+      expected(dst.size());
+  for (size_t i = 0; i < src.size(); ++i) {
+    // Distinguish offsets 256 bytes apart and neighbouring channels.
+    src[i] = static_cast<uint8_t>(37 * i + i / 13);
+  }
+  // The 5:2 scale gives exact quarter-pixel weights, so compare every byte.
+  resize_linear_unaccelerated(src.data(), src.size(), src_width, 1, channels,
+                              expected.data(), expected.size(), dst_width, 1);
+  ASSERT_EQ(KLEIDICV_OK, kleidicv_resize_linear(
+                             src.data(), src.size(), src_width, 1, dst.data(),
+                             dst.size(), dst_width, 1, channels));
+  EXPECT_THAT(dst, ::testing::ElementsAreArray(expected));
 }
 
 TEST_P(ResizeLinearU8, GenericUpsizeSmall) {

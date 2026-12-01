@@ -13,10 +13,10 @@
 
 namespace kleidicv::neon {
 
-// ratio: number of vectors to load and resize to 1 vector
-// supported ratio values: 1-2 for upsizing, 2-3 for downsizing
-// supported channel counts: 1, 2, 3, 4
-// upsize: true if the operation is upsizing horizontally
+// kChannels is the number of interleaved channels per pixel (1 to 4).
+// kRatio counts the 16-byte vectors loaded from each source row for one full
+// output vector. When kUpsize is true (dst_width >= src_width), kRatio is 1 or
+// 2. Downscaling uses 2 or 3, or 4 for RGB when src_width / dst_width > 2.8.
 template <int kRatio, int kChannels, bool kUpsize>
 kleidicv_error_t kleidicv_resize_generic_stripe_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
@@ -36,23 +36,7 @@ kleidicv_error_t kleidicv_resize_generic_stripe_u8(
       *std::get_if<resize_linear_generic_u8::RowInterpolationConstants>(
           &row_interpolation_constants_variant);
 
-  if constexpr (kChannels == 3 && kRatio == 3 && !kUpsize) {
-    double inverse_scale =
-        static_cast<double>(src_width) / static_cast<double>(dst_width);
-    if (inverse_scale >= 2.8) {
-      // Rightmost lanes of b and d vectors need to be set by scalar code, as
-      // the table lookup overindexes the src registers
-      resize_linear_generic_u8::ResizeGenericU8Operation<kRatio, kChannels,
-                                                         true, kUpsize>
-          operation(src, src_stride, src_height, y_begin, y_end, dst,
-                    dst_stride, dst_height);
-      operation.process_rows(row_interpolation_constants);
-      return KLEIDICV_OK;
-    }
-  }
-
-  resize_linear_generic_u8::ResizeGenericU8Operation<kRatio, kChannels, false,
-                                                     kUpsize>
+  resize_linear_generic_u8::ResizeGenericU8Operation<kRatio, kChannels, kUpsize>
       operation(src, src_stride, src_height, y_begin, y_end, dst, dst_stride,
                 dst_height);
   operation.process_rows(row_interpolation_constants);
@@ -83,5 +67,6 @@ KLEIDICV_INSTANTIATE_TEMPLATE(3, 1, false);
 KLEIDICV_INSTANTIATE_TEMPLATE(3, 2, false);
 KLEIDICV_INSTANTIATE_TEMPLATE(3, 3, false);
 KLEIDICV_INSTANTIATE_TEMPLATE(3, 4, false);
+KLEIDICV_INSTANTIATE_TEMPLATE(4, 3, false);
 
 }  // namespace kleidicv::neon

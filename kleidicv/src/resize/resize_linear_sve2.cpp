@@ -55,6 +55,7 @@ KLEIDICV_INSTANTIATE_TEMPLATE(3, 1, false);
 KLEIDICV_INSTANTIATE_TEMPLATE(3, 2, false);
 KLEIDICV_INSTANTIATE_TEMPLATE(3, 3, false);
 KLEIDICV_INSTANTIATE_TEMPLATE(3, 4, false);
+KLEIDICV_INSTANTIATE_TEMPLATE(4, 3, false);
 
 KLEIDICV_TARGET_FN_ATTRS kleidicv_error_t kleidicv_resize_linear_stripe_f32(
     const float *src, size_t src_stride, size_t src_width, size_t src_height,

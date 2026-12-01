@@ -25,8 +25,9 @@ reference_interpolation_constants(size_t src_width, size_t dst_width) {
                          static_cast<int64_t>(dst_width));
   };
 
+  constexpr size_t kFullRead = kStep * kRatio;
   size_t two_x = 0;
-  if ((src_width * kChannels) >= (kStep * kRatio)) {
+  if ((src_width * kChannels) >= kFullRead) {
     two_x = (dst_width * kChannels) / (kStep * 2);
   }
   int64_t dst_index = 0;
@@ -40,7 +41,7 @@ reference_interpolation_constants(size_t src_width, size_t dst_width) {
 
     // Pullback if needed
     ptrdiff_t max_src_base_index =
-        static_cast<ptrdiff_t>(src_width * kChannels) - kStep * kRatio;
+        static_cast<ptrdiff_t>(src_width * kChannels) - kFullRead;
     src_element_base =
         std::clamp<ptrdiff_t>(src_element_base, 0, max_src_base_index);
     constants.src_element_index = src_element_base;
@@ -102,8 +103,7 @@ reference_interpolation_constants(size_t src_width, size_t dst_width) {
 
     // Pullback / pull front src if needed
     size_t src_read_size =
-        kStep *
-        (!kUpsize && ((kRatio == 2 && kChannels == 3) || kRatio == 3) ? 2 : 1);
+        kStep * (!kUpsize && (kChannels == 3 || kRatio >= 3) ? 2 : 1);
     src_element_base_index = std::clamp<ptrdiff_t>(
         src_element_base_index, 0,
         static_cast<ptrdiff_t>(src_width * kChannels) - src_read_size);
@@ -205,14 +205,15 @@ void compare_constants(ConstantsStruct* actual_array,
 
 // The focused dimensions below differ from direct division by at most one Q15
 // weight unit unless a test explicitly supplies another tolerance.
-template <size_t kChannels, size_t kSrcWidth, size_t kDstWidth>
+template <size_t kChannels, size_t kSrcWidth, size_t kDstWidth,
+          size_t kRatio = (kDstWidth > kSrcWidth &&
+                           kDstWidth * 14 <= kSrcWidth * 15)
+                              ? 2
+                              : (kSrcWidth / kDstWidth) + 1>
 void generator_test(int xfrac_tolerance = 1) {
-  constexpr size_t kRatio =
-      kDstWidth > kSrcWidth && kDstWidth * 14 <= kSrcWidth * 15
-          ? 2
-          : (kSrcWidth / kDstWidth) + 1;
   constexpr bool kUpsize = kDstWidth >= kSrcWidth;
-  static_assert(kRatio >= 1 && kRatio <= 3);
+  static_assert((kRatio >= 1 && kRatio <= 3) ||
+                (kRatio == 4 && kChannels == 3 && !kUpsize));
 
   double ratio = double{kSrcWidth} / double{kDstWidth};
   ASSERT_TRUE(ratio > 0.0 && ratio < 3.0);
@@ -364,16 +365,20 @@ TEST(GenericResize_u8_Generator, 3channels_r3_short) {
   kleidicv::neon::resize_linear_generic_u8::generator_test<3, 11, 4>();
 }
 
-TEST(GenericResize_u8_Generator, 3channels_r3_mid) {
-  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 17, 6>();
+TEST(GenericResize_u8_Generator, 3channels_r3_at_cutoff) {
+  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 70, 25, 3>();
 }
 
-TEST(GenericResize_u8_Generator, 3channels_r3_long1) {
-  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 32, 11>();
+TEST(GenericResize_u8_Generator, 3channels_r4_mid) {
+  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 17, 6, 4>();
 }
 
-TEST(GenericResize_u8_Generator, 3channels_r3_long2) {
-  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 98, 33>();
+TEST(GenericResize_u8_Generator, 3channels_r4_long1) {
+  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 32, 11, 4>();
+}
+
+TEST(GenericResize_u8_Generator, 3channels_r4_long2) {
+  kleidicv::neon::resize_linear_generic_u8::generator_test<3, 98, 33, 4>();
 }
 
 TEST(GenericResize_u8_Generator, 2channels_extra_long) {

@@ -27,33 +27,33 @@ KLEIDICV_DEFINE_C_API_ALL(kleidicv_resize_4x4_stripe_u8,
 #define KLEIDICV_UPSIZE(DIRECTION) KLEIDICV_UPSIZE_##DIRECTION
 
 // clang-format off
-#define DEFINE_RESIZE_API_ALL_VECLEN_16_64(R, CH, DIRECTION)                                                          \
-  KLEIDICV_MULTIVERSION_C_API_VECLEN(                                                                                 \
+#define DEFINE_GENERIC_RESIZE_API(R, CH, DIRECTION)                                                                   \
+  KLEIDICV_MULTIVERSION_C_API_WITH_SME(                                                                               \
       kleidicv_resize##DIRECTION##_##CH##ch_r##R##_stripe_u8,                                                         \
       (&kleidicv::neon::kleidicv_resize_generic_stripe_u8<R, CH, KLEIDICV_UPSIZE(DIRECTION)>),                        \
       KLEIDICV_SVE2_IMPL_IF((&kleidicv::sve2::kleidicv_resize_generic_stripe_u8<R, CH, KLEIDICV_UPSIZE(DIRECTION)>)), \
       (&kleidicv::sme::kleidicv_resize_generic_stripe_u8<R, CH, KLEIDICV_UPSIZE(DIRECTION)>),                         \
-      (&kleidicv::sme2::kleidicv_resize_generic_stripe_u8<R, CH, KLEIDICV_UPSIZE(DIRECTION)>),                        \
-      16, 64);
+      (&kleidicv::sme2::kleidicv_resize_generic_stripe_u8<R, CH, KLEIDICV_UPSIZE(DIRECTION)>));
 // clang-format on
 
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 1, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 2, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 3, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 4, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(3, 1, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(3, 2, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(3, 3, down);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(3, 4, down);
+DEFINE_GENERIC_RESIZE_API(2, 1, down);
+DEFINE_GENERIC_RESIZE_API(2, 2, down);
+DEFINE_GENERIC_RESIZE_API(2, 3, down);
+DEFINE_GENERIC_RESIZE_API(2, 4, down);
+DEFINE_GENERIC_RESIZE_API(3, 1, down);
+DEFINE_GENERIC_RESIZE_API(3, 2, down);
+DEFINE_GENERIC_RESIZE_API(3, 3, down);
+DEFINE_GENERIC_RESIZE_API(3, 4, down);
+DEFINE_GENERIC_RESIZE_API(4, 3, down);
 
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(1, 1, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(1, 2, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(1, 3, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(1, 4, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 1, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 2, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 3, up);
-DEFINE_RESIZE_API_ALL_VECLEN_16_64(2, 4, up);
+DEFINE_GENERIC_RESIZE_API(1, 1, up);
+DEFINE_GENERIC_RESIZE_API(1, 2, up);
+DEFINE_GENERIC_RESIZE_API(1, 3, up);
+DEFINE_GENERIC_RESIZE_API(1, 4, up);
+DEFINE_GENERIC_RESIZE_API(2, 1, up);
+DEFINE_GENERIC_RESIZE_API(2, 2, up);
+DEFINE_GENERIC_RESIZE_API(2, 3, up);
+DEFINE_GENERIC_RESIZE_API(2, 4, up);
 
 KLEIDICV_DEFINE_C_API_ALL(kleidicv_resize_linear_stripe_f32,
                           kleidicv_resize_linear_stripe_f32);
@@ -158,17 +158,20 @@ kleidicv_error_t resize_linear_stripe_u8(const uint8_t *src, size_t src_stride,
                          src_width, src_height, y_begin, y_end, dst, dst_stride,
                          dst_width, dst_height);
     }
-    double inverse_scale =
-        static_cast<double>(src_width) / static_cast<double>(dst_width);
-    // Loading 3 vectors and TBL3 is faster than loading extra lanes
-    // Use the r3 variant over 1/1.8
-
-    if (inverse_scale < 1.8) {
+    // For RGB downscaling, two source vectors cover both neighbours below a
+    // width ratio of 1.8 (src_width / dst_width). Three suffice through 2.8.
+    // Above 2.8, the last lane's right neighbour can lie in a fourth vector.
+    if (src_width * 5 < dst_width * 9) {
       return CALL_RESIZE(kleidicv_resizedown_3ch_r2_stripe_u8, src, src_stride,
                          src_width, src_height, y_begin, y_end, dst, dst_stride,
                          dst_width, dst_height);
     }
-    return CALL_RESIZE(kleidicv_resizedown_3ch_r3_stripe_u8, src, src_stride,
+    if (src_width * 5 <= dst_width * 14) {
+      return CALL_RESIZE(kleidicv_resizedown_3ch_r3_stripe_u8, src, src_stride,
+                         src_width, src_height, y_begin, y_end, dst, dst_stride,
+                         dst_width, dst_height);
+    }
+    return CALL_RESIZE(kleidicv_resizedown_3ch_r4_stripe_u8, src, src_stride,
                        src_width, src_height, y_begin, y_end, dst, dst_stride,
                        dst_width, dst_height);
   }

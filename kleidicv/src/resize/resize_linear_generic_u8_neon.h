@@ -66,7 +66,9 @@ struct VectorPathNums {
 template <int kRatio>
 using SrcVecType = std::conditional_t<
     kRatio == 1, uint8x16_t,
-    std::conditional_t<kRatio == 2, uint8x16x2_t, uint8x16x3_t>>;
+    std::conditional_t<
+        kRatio == 2, uint8x16x2_t,
+        std::conditional_t<kRatio == 3, uint8x16x3_t, uint8x16x4_t>>>;
 
 template <bool kLoadTwo>
 using HalfSrcVecType = std::conditional_t<kLoadTwo, uint8x16x2_t, uint8x16_t>;
@@ -207,7 +209,7 @@ class RowInterpolationConstantsGenerator final
     : RowInterpolationConstantsGeneratorBase<kRatio, kChannels> {
  public:
   static constexpr size_t kFullVectorSrcReadSize = sizeof(SrcVecType<kRatio>);
-  static constexpr bool kLoadTwo = (kRatio == 3 || kChannels == 3) && !kUpsize;
+  static constexpr bool kLoadTwo = (kRatio >= 3 || kChannels == 3) && !kUpsize;
   static constexpr size_t kHalfVectorSrcReadSize =
       sizeof(HalfSrcVecType<kLoadTwo>);
   using Base = RowInterpolationConstantsGeneratorBase<kRatio, kChannels>;
@@ -704,8 +706,7 @@ class RowInterpolationConstantsGenerator<kRatio, 3, kUpsize> final
   const int64_t sx_fixp_one_dst_pixel_;
 };
 
-template <int kRatio, int kChannels, bool kSetRightmostLanes = false,
-          bool kUpsize = false>
+template <int kRatio, int kChannels, bool kUpsize>
 class ResizeGenericU8Operation final {
  public:
   ResizeGenericU8Operation(const uint8_t *src, size_t src_stride,
@@ -725,7 +726,7 @@ class ResizeGenericU8Operation final {
   }
 
  private:
-  static constexpr bool kLoadTwo = (!kUpsize && kChannels == 3) || kRatio == 3;
+  static constexpr bool kLoadTwo = (kRatio >= 3 || kChannels == 3) && !kUpsize;
 
   int64_t to_src_y(size_t dy) const {
     return aligned_scale(dy, src_height_, dst_height_);
@@ -827,27 +828,21 @@ class ResizeGenericU8Operation final {
       b = vqtbl1q_u8(topsrc, vsx1_idx);
       c = vqtbl1q_u8(bottomsrc, vsx0_idx);
       d = vqtbl1q_u8(bottomsrc, vsx1_idx);
-      static_assert(!kSetRightmostLanes);
     } else if constexpr (kRatio == 2) {
       a = vqtbl2q_u8(topsrc, vsx0_idx);
       b = vqtbl2q_u8(topsrc, vsx1_idx);
       c = vqtbl2q_u8(bottomsrc, vsx0_idx);
       d = vqtbl2q_u8(bottomsrc, vsx1_idx);
-      static_assert(!kSetRightmostLanes);
     } else if constexpr (kRatio == 3) {
       a = vqtbl3q_u8(topsrc, vsx0_idx);
       b = vqtbl3q_u8(topsrc, vsx1_idx);
       c = vqtbl3q_u8(bottomsrc, vsx0_idx);
       d = vqtbl3q_u8(bottomsrc, vsx1_idx);
-      // table lookup would overindex topsrc and bottomsrc
-      if constexpr (kSetRightmostLanes) {
-        // This path is used only for inverse scales of at least 2.8. Therefore,
-        // the right neighbour of the last destination pixel remains within the
-        // source row, so this direct scalar load cannot overread it.
-        ptrdiff_t last_right_elem_idx = src_element_index + constants.idx1[15];
-        b[15] = src_top[last_right_elem_idx];
-        d[15] = src_bottom[last_right_elem_idx];
-      }
+    } else {
+      a = vqtbl4q_u8(topsrc, vsx0_idx);
+      b = vqtbl4q_u8(topsrc, vsx1_idx);
+      c = vqtbl4q_u8(bottomsrc, vsx0_idx);
+      d = vqtbl4q_u8(bottomsrc, vsx1_idx);
     }
     uint8x16_t top = lerp(a, b, vsxfrac2);
     uint8x16_t bottom = lerp(c, d, vsxfrac2);
