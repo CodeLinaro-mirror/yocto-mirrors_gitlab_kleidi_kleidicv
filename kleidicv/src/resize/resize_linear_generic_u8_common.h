@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <memory>
 
 #include "kleidicv/kleidicv.h"
 #include "kleidicv/types.h"
@@ -161,7 +163,8 @@ class ResizeGenericU8Operation final {
         src_height,
         dst_height,
         y_begin,
-        y_end};
+        y_end,
+        dst_width * kChannels};
     Backend<kRatio, kChannels, kUpsize> backend{src_width, dst_width};
     return operation.process_rows(backend);
   }
@@ -177,13 +180,14 @@ class ResizeGenericU8Operation final {
 
   ResizeGenericU8Operation(Rows<const uint8_t> src_rows, Rows<uint8_t> dst_rows,
                            size_t src_height, size_t dst_height, size_t y_begin,
-                           size_t y_end) KLEIDICV_STREAMING
+                           size_t y_end, size_t dst_length) KLEIDICV_STREAMING
       : src_rows_(src_rows),
         dst_rows_(dst_rows),
         src_height_(src_height),
         dst_height_(dst_height),
         y_begin_(y_begin),
-        y_end_(y_end) {}
+        y_end_(y_end),
+        dst_length_(static_cast<ptrdiff_t>(dst_length)) {}
 
   struct SourceRowPair {
     ptrdiff_t top;
@@ -205,11 +209,56 @@ class ResizeGenericU8Operation final {
     if (auto err = backend.pack_horizontal_tables()) {
       return err;
     }
+    // Larger vertical reductions leave fewer source rows to reuse.
+    const double inverse_vertical_scale =
+        static_cast<double>(src_height_) / static_cast<double>(dst_height_);
+    if (inverse_vertical_scale >= Backend::kRowCacheCutoff) {
+      process_rows_direct(backend);
+      return KLEIDICV_OK;
+    }
+    return process_rows_cached(backend);
+  }
+
+  template <typename Backend>
+  void process_rows_direct(const Backend &backend) const KLEIDICV_STREAMING {
     for (size_t dst_y = y_begin_; dst_y < y_end_; ++dst_y) {
       const auto [top, bottom, yfrac] = source_rows_for_y(dst_y);
       backend.interpolate_row(&src_rows_.at(top)[0], &src_rows_.at(bottom)[0],
                               &dst_rows_.at(static_cast<ptrdiff_t>(dst_y))[0],
                               yfrac);
+    }
+  }
+
+  template <typename Backend>
+  kleidicv_error_t process_rows_cached(const Backend &backend) const
+      KLEIDICV_STREAMING {
+    // Each stripe owns two horizontal rows at destination width.
+    std::unique_ptr<uint8_t, decltype(&std::free)> cache{
+        static_cast<uint8_t *>(std::malloc(2 * dst_length_)), std::free};
+    if (!cache) {
+      return KLEIDICV_ERROR_ALLOCATION;
+    }
+    // Adjacent source rows occupy different slots. At a clamped edge both
+    // lookups refer to the same cached row.
+    struct CachedRow {
+      ptrdiff_t source_y;
+      uint8_t *pixels;
+    };
+    CachedRow rows[] = {{-1, cache.get()}, {-1, cache.get() + dst_length_}};
+    auto cached_row = [&](ptrdiff_t y) KLEIDICV_STREAMING {
+      auto &row = rows[y % 2];
+      if (row.source_y != y) {
+        backend.interpolate_row_horizontal(&src_rows_.at(y)[0], row.pixels);
+        row.source_y = y;
+      }
+      return row.pixels;
+    };
+
+    for (size_t dst_y = y_begin_; dst_y < y_end_; ++dst_y) {
+      const auto [top, bottom, yfrac] = source_rows_for_y(dst_y);
+      backend.interpolate_row_vertical(
+          cached_row(top), cached_row(bottom),
+          &dst_rows_.at(static_cast<ptrdiff_t>(dst_y))[0], dst_length_, yfrac);
     }
     return KLEIDICV_OK;
   }
@@ -220,6 +269,7 @@ class ResizeGenericU8Operation final {
   size_t dst_height_;
   size_t y_begin_;
   size_t y_end_;
+  ptrdiff_t dst_length_;
 };
 
 }  // namespace KLEIDICV_TARGET_NAMESPACE::resize_linear_generic_u8

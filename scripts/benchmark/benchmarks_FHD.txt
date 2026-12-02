@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2024-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+# SPDX-FileCopyrightText: 2024 - 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 #
 # SPDX-License-Identifier: Apache-2.0
 
@@ -6,6 +6,7 @@ Resize2x2_8b:    opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1,  (960x5
 Resize2x2_float: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(32FC1, (960x540, 1920x1080))'
 Resize4x4_8b:    opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1,  (480x270, 1920x1080))'
 Resize4x4_float: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(32FC1, (480x270, 1920x1080))'
+Resize8x8_8b:    opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1,  (240x135, 1920x1080))'
 Resize8x8_float: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(32FC1, (240x135, 1920x1080))'
 ResizeDown2_8b:  opencv_perf_imgproc '*resizeDownLinearNonExact/*' '(8UC1, (1920x1080, 1280x720))'
 ResizeDown2_8b_2ch:  opencv_perf_imgproc '*resizeDownLinearNonExact/*' '(8UC2, (1920x1080, 1280x720))'
@@ -16,9 +17,14 @@ ResizeDown3_8b_2ch:  opencv_perf_imgproc '*resizeDownLinearNonExact/*' '(8UC2, (
 ResizeDown3_8b_3ch:  opencv_perf_imgproc '*resizeDownLinearNonExact/*' '(8UC3, (1920x1080, 640x480))'
 ResizeDown3_8b_4ch:  opencv_perf_imgproc '*resizeDownLinearNonExact/*' '(8UC4, (1920x1080, 640x480))'
 ResizeUp1_8b_1ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1, (1440x810, 1920x1080))'
+ResizeUp1p6x_8b_1ch: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1, (1200x675, 1920x1080))'
 ResizeUp1_8b_2ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC2, (1200x675, 1920x1080))'
 ResizeUp1_8b_3ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC3, (1200x675, 1920x1080))'
 ResizeUp1_8b_4ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC4, (1200x675, 1920x1080))'
+ResizeUp4p8x_8b_1ch: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1, (400x225, 1920x1080))'
+ResizeUp4p8x_8b_2ch: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC2, (400x225, 1920x1080))'
+ResizeUp4p8x_8b_3ch: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC3, (400x225, 1920x1080))'
+ResizeUp4p8x_8b_4ch: opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC4, (400x225, 1920x1080))'
 ResizeUp2_8b_1ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC1, (1840x1035, 1920x1080))'
 ResizeUp2_8b_2ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC2, (1840x1035, 1920x1080))'
 ResizeUp2_8b_3ch:  opencv_perf_imgproc '*resizeUpLinearNonExact/*' '(8UC3, (1840x1035, 1920x1080))'

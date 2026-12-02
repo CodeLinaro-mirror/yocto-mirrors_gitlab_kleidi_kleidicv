@@ -51,12 +51,22 @@
 
 class AllocationFailureMock {
  public:
-  static void enable() { enabled = true; }
+  static void enable(size_t successful_allocations = 0) {
+    remaining = successful_allocations;
+    enabled = true;
+  }
   static void disable() { enabled = false; }
-  static bool is_enabled() { return enabled; }
+  static bool should_fail() {
+    if (enabled && remaining != 0) {
+      --remaining;
+      return false;
+    }
+    return enabled;
+  }
 
  private:
   static bool enabled;
+  inline static size_t remaining = 0;
 };
 
 namespace test {

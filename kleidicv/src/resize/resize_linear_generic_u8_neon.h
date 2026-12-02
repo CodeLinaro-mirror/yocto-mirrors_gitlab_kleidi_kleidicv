@@ -53,6 +53,8 @@ class ResizeGenericU8Backend final {
   static constexpr size_t kHalfVectorSrcReadSize = sizeof(HalfSrcVecType);
 
  public:
+  static constexpr double kRowCacheCutoff = 1.6;
+
   ResizeGenericU8Backend(size_t src_width, size_t dst_width)
       : src_width_{src_width},
         dst_width_{dst_width},
@@ -105,26 +107,37 @@ class ResizeGenericU8Backend final {
 
   void interpolate_row(const uint8_t *src_top, const uint8_t *src_bottom,
                        uint8_t *dst, uint16_t yfrac) const {
-    // Capture the table limits before the byte stores in the vector loops.
-    const size_t pair_count = full_vector_count_ / 2;
-    const size_t tail_count = half_vector_count_;
-    const auto *full_array = full_vector_constants_array();
-    const auto *half_array = half_vector_constants_array();
-    ptrdiff_t dst_element_index = 0;
+    interpolate_row_impl<false>(src_top, src_bottom, dst, yfrac);
+  }
 
-    for (size_t i = 0; i < pair_count; ++i) {
-      uint8x16x2_t res{};
-      res.val[0] =
-          interpolate_vector(full_array[2 * i], src_top, src_bottom, yfrac);
-      res.val[1] =
-          interpolate_vector(full_array[2 * i + 1], src_top, src_bottom, yfrac);
+  void interpolate_row_horizontal(const uint8_t *src, uint8_t *dst) const {
+    interpolate_row_impl<true>(src, src, dst, 0);
+  }
+
+  static void interpolate_row_vertical(const uint8_t *cached_top,
+                                       const uint8_t *cached_bottom,
+                                       uint8_t *dst, ptrdiff_t dst_length,
+                                       uint16_t yfrac) {
+    ptrdiff_t dst_element_index = 0;
+    ptrdiff_t max2x = dst_length - 2 * kVectorBytes;
+
+    for (; dst_element_index <= max2x; dst_element_index += kVectorBytes * 2) {
+      uint8x16x2_t top, bottom;
+      VecTraits<uint8_t>::load(&cached_top[dst_element_index], top);
+      VecTraits<uint8_t>::load(&cached_bottom[dst_element_index], bottom);
+
+      uint8x16x2_t res = lerp(top, bottom, yfrac);
       VecTraits<uint8_t>::store(res, &dst[dst_element_index]);
-      dst_element_index += kVectorBytes * 2;
     }
 
-    for (size_t i = 0; i < tail_count; ++i) {
-      auto res = interpolate_vector(half_array[i], src_top, src_bottom, yfrac);
-      vst1(&dst[half_array[i].dst_element_index], res);
+    for (; dst_element_index < dst_length;
+         dst_element_index += kHalfVectorBytes) {
+      dst_element_index =
+          std::min(dst_element_index, dst_length - kHalfVectorBytes);
+      uint8x8_t top = vld1_u8(&cached_top[dst_element_index]);
+      uint8x8_t bottom = vld1_u8(&cached_bottom[dst_element_index]);
+      uint8x8_t res = lerp(top, bottom, yfrac);
+      vst1(&dst[dst_element_index], res);
     }
   }
 
@@ -191,6 +204,34 @@ class ResizeGenericU8Backend final {
     }
   }
 
+  template <bool kHorizontalOnly>
+  void interpolate_row_impl(const uint8_t *src_top, const uint8_t *src_bottom,
+                            uint8_t *dst, uint16_t yfrac) const {
+    // Capture the table limits before the byte stores in the vector loops.
+    const size_t pair_count = full_vector_count_ / 2;
+    const size_t tail_count = half_vector_count_;
+    const auto *full_array = full_vector_constants_array();
+    const auto *half_array = half_vector_constants_array();
+    ptrdiff_t dst_element_index = 0;
+
+    for (size_t i = 0; i < pair_count; ++i) {
+      uint8x16x2_t res{};
+      res.val[0] = interpolate_vector<kHorizontalOnly>(
+          full_array[2 * i], src_top, src_bottom, yfrac);
+      res.val[1] = interpolate_vector<kHorizontalOnly>(
+          full_array[2 * i + 1], src_top, src_bottom, yfrac);
+      VecTraits<uint8_t>::store(res, &dst[dst_element_index]);
+      dst_element_index += kVectorBytes * 2;
+    }
+
+    for (size_t i = 0; i < tail_count; ++i) {
+      auto res = interpolate_vector<kHorizontalOnly>(half_array[i], src_top,
+                                                     src_bottom, yfrac);
+      vst1(&dst[half_array[i].dst_element_index], res);
+    }
+  }
+
+  template <bool kHorizontalOnly>
   uint8x8_t interpolate_vector(const HalfHorizontalTableBlock &block,
                                const uint8_t *src_top,
                                const uint8_t *src_bottom,
@@ -215,10 +256,14 @@ class ResizeGenericU8Backend final {
       return lerp(left, right, weights);
     };
 
-    return lerp(interpolate_horizontal(src_top),
-                interpolate_horizontal(src_bottom), yfrac);
+    auto top = interpolate_horizontal(src_top);
+    if constexpr (!kHorizontalOnly) {
+      top = lerp(top, interpolate_horizontal(src_bottom), yfrac);
+    }
+    return top;
   }
 
+  template <bool kHorizontalOnly>
   uint8x16_t interpolate_vector(const HorizontalTableBlock &block,
                                 const uint8_t *src_top,
                                 const uint8_t *src_bottom,
@@ -249,8 +294,11 @@ class ResizeGenericU8Backend final {
       return lerp(left, right, weights);
     };
 
-    return lerp(interpolate_horizontal(src_top),
-                interpolate_horizontal(src_bottom), yfrac);
+    auto top = interpolate_horizontal(src_top);
+    if constexpr (!kHorizontalOnly) {
+      top = lerp(top, interpolate_horizontal(src_bottom), yfrac);
+    }
+    return top;
   }
 
   static int16x8_t lerp_delta(uint8x8_t a, uint8x8_t b, uint16_t weight) {
@@ -279,6 +327,11 @@ class ResizeGenericU8Backend final {
     uint8x16_t delta = vuzp1q_u8(vreinterpretq_u8_s16(delta_lo),
                                  vreinterpretq_u8_s16(delta_hi));
     return vaddq_u8(a, delta);
+  }
+
+  static uint8x16x2_t lerp(uint8x16x2_t a, uint8x16x2_t b, uint16_t weight) {
+    return uint8x16x2_t{lerp(a.val[0], b.val[0], weight),
+                        lerp(a.val[1], b.val[1], weight)};
   }
 
   static uint8x16_t lerp(uint8x16_t a, uint8x16_t b, uint16x8x2_t weight) {

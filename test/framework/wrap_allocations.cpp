@@ -11,7 +11,7 @@ extern "C" void* __real_malloc(size_t);
 extern "C" void* __real_calloc(size_t, size_t);
 
 extern "C" void* __wrap_malloc(size_t size) {
-  if (AllocationFailureMock::is_enabled()) {
+  if (AllocationFailureMock::should_fail()) {
     return nullptr;
   }
 
@@ -19,7 +19,7 @@ extern "C" void* __wrap_malloc(size_t size) {
 }
 
 extern "C" void* __wrap_calloc(size_t count, size_t size) {
-  if (AllocationFailureMock::is_enabled()) {
+  if (AllocationFailureMock::should_fail()) {
     return nullptr;
   }
 

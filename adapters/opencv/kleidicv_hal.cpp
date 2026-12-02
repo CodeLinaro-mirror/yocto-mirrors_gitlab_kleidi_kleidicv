@@ -779,8 +779,9 @@ int resize(int src_type, const uchar *src_data, size_t src_step, int src_width,
     return CV_HAL_ERROR_NOT_IMPLEMENTED;
   }
 
+  const int depth = CV_MAT_DEPTH(src_type);
   size_t channels = static_cast<size_t>(CV_MAT_CN(src_type));
-  if (channels != 1 && CV_MAT_DEPTH(src_type) != CV_8U) {
+  if (channels != 1 && depth != CV_8U) {
     return CV_HAL_ERROR_NOT_IMPLEMENTED;
   }
 
@@ -797,8 +798,8 @@ int resize(int src_type, const uchar *src_data, size_t src_step, int src_width,
 
   // With exact 2:1 dimensions, INTER_LINEAR and INTER_AREA give the same
   // result.
-  if (CV_MAT_DEPTH(src_type) == CV_8U && inv_scale_x == 0.5 &&
-      inv_scale_y == 0.5 && channels >= 1 && channels <= 4 &&
+  if (depth == CV_8U && inv_scale_x == 0.5 && inv_scale_y == 0.5 &&
+      channels >= 1 && channels <= 4 &&
       (interpolation == CV_HAL_INTER_LINEAR ||
        interpolation == CV_HAL_INTER_AREA)) {
     if (src_width * src_height <
@@ -817,46 +818,29 @@ int resize(int src_type, const uchar *src_data, size_t src_step, int src_width,
     return CV_HAL_ERROR_NOT_IMPLEMENTED;
   }
 
-  // KleidiCV's performance is worse than other HALs for these cases
-  if (inv_scale_x > 1.4 && !(inv_scale_x == 2.0 && inv_scale_y == 2.0) &&
-      !(inv_scale_x == 4.0 && inv_scale_y == 4.0) && channels == 1 &&
-      cv::getNumThreads() == 1) {
+  if (depth == CV_8U) {
+    return convert_error(kleidicv_thread_resize_linear_u8(
+        src_data, src_step, src_width, src_height, dst_data, dst_step,
+        dst_width, dst_height, channels, get_multithreading()));
+  }
+  if (depth != CV_32F || inv_scale_x != inv_scale_y) {
     return CV_HAL_ERROR_NOT_IMPLEMENTED;
   }
 
-  // KleidiCV's performance is worse than other HALs for these cases
-  if (inv_scale_x > 1.5 && channels == 4 && cv::getNumThreads() == 1) {
-    return CV_HAL_ERROR_NOT_IMPLEMENTED;
+  const auto *src = reinterpret_cast<const float *>(src_data);
+  auto *dst = reinterpret_cast<float *>(dst_data);
+  const bool threaded_4x = KLEIDICV_ENABLE_ALL_OPENCV_HAL && inv_scale_x == 4.0;
+  const bool threaded_8x = KLEIDICV_ENABLE_ALL_OPENCV_HAL &&
+                           inv_scale_x == 8.0 && cv::getNumThreads() != 1;
+  if (inv_scale_x == 2.0 || threaded_4x || threaded_8x) {
+    return convert_error(kleidicv_thread_resize_linear_f32(
+        src, src_step, src_width, src_height, dst, dst_step, dst_width,
+        dst_height, channels, get_multithreading()));
   }
-
-  switch (CV_MAT_DEPTH(src_type)) {
-    case CV_8U:
-      return convert_error(kleidicv_thread_resize_linear_u8(
-          src_data, src_step, src_width, src_height, dst_data, dst_step,
-          dst_width, dst_height, channels, get_multithreading()));
-    case CV_32F:
-      if (inv_scale_x <= 2.1 && inv_scale_y <= 2.1) {
-        return convert_error(kleidicv_thread_resize_linear_f32(
-            reinterpret_cast<const float *>(src_data), src_step, src_width,
-            src_height, reinterpret_cast<float *>(dst_data), dst_step,
-            dst_width, dst_height, channels, get_multithreading()));
-      } else {
-        // Bigger resize algorithms (4x4 and 8x8) don't perform well with
-        // multiple threads
-#if KLEIDICV_ENABLE_ALL_OPENCV_HAL
-        return convert_error(kleidicv_thread_resize_linear_f32(
-            reinterpret_cast<const float *>(src_data), src_step, src_width,
-            src_height, reinterpret_cast<float *>(dst_data), dst_step,
-            dst_width, dst_height, channels, get_multithreading()));
-#else
-        if (cv::getNumThreads() == 1) {
-          return convert_error(kleidicv_resize_linear_f32(
-              reinterpret_cast<const float *>(src_data), src_step, src_width,
-              src_height, reinterpret_cast<float *>(dst_data), dst_step,
-              dst_width, dst_height, channels));
-        }
-#endif  // KLEIDICV_ENABLE_ALL_OPENCV_HAL
-      }
+  if (inv_scale_x == 4.0 && cv::getNumThreads() == 1) {
+    return convert_error(
+        kleidicv_resize_linear_f32(src, src_step, src_width, src_height, dst,
+                                   dst_step, dst_width, dst_height, channels));
   }
   return CV_HAL_ERROR_NOT_IMPLEMENTED;
 }

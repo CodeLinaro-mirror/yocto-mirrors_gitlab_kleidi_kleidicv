@@ -21,6 +21,8 @@ This changelog aims to follow the guiding principles of
 ### Changed
 - KleidiCV now enables SME2 by default when first configured for Android with
   NDK r29 or later. Set `-DKLEIDICV_ENABLE_SME2=OFF` to disable SME2.
+- The OpenCV HAL now dispatches more single-threaded `INTER_LINEAR` upscales
+  to KleidiCV for `CV_8UC1` and `CV_8UC4` images, including 4.8x upscaling.
 - Image operations now reject zero source or destination dimensions and explicit
   channel counts outside `[1, KLEIDICV_MAXIMUM_CHANNEL_COUNT]` with
   `KLEIDICV_ERROR_RANGE` for otherwise valid calls.

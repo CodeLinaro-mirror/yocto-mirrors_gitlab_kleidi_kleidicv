@@ -753,6 +753,35 @@ TEST_P(ResizeLinearU8, GenericDownsizeWideLookupOffsets) {
   EXPECT_THAT(dst, ::testing::ElementsAreArray(expected));
 }
 
+TEST(ResizeLinearU8, RowCacheExactPixels) {
+  constexpr size_t src_width = 16, src_height = 4;
+  constexpr size_t dst_width = 24, dst_height = 6;
+  constexpr uint8_t left[src_height] = {0, 20, 140, 180};
+  constexpr uint8_t right[src_height] = {60, 80, 200, 240};
+  std::array<uint8_t, src_width * src_height> src{};
+  for (size_t y = 0; y < src_height; ++y) {
+    src[y * src_width + 1] = left[y];
+    src[y * src_width + 2] = right[y];
+  }
+  std::array<uint8_t, dst_width * dst_height> dst{};
+  dst.fill(255);
+  ASSERT_EQ(KLEIDICV_OK, kleidicv_resize_linear_u8(
+                             src.data(), src_width, src_width, src_height,
+                             dst.data(), dst_width, dst_width, dst_height, 1));
+
+  // Horizontal interpolation at x=2 gives 10, 30, 150, 190. The vertical
+  // weights at interior output rows are 1/2, 1/6, 5/6, 1/2.
+  constexpr uint8_t expected[dst_height][dst_width] = {
+      {0, 0, 10, 50, 30},    {0, 5, 20, 60, 35},     {0, 20, 50, 90, 50},
+      {0, 60, 130, 170, 90}, {0, 80, 170, 210, 110}, {0, 90, 190, 230, 120}};
+  for (size_t y = 0; y < dst_height; ++y) {
+    for (size_t x = 0; x < dst_width; ++x) {
+      EXPECT_EQ(expected[y][x], dst[y * dst_width + x])
+          << "x=" << x << " y=" << y;
+    }
+  }
+}
+
 TEST_P(ResizeLinearU8, GenericUpsizeSmall) {
   size_t channels = GetParam();
   do_large_dimensions_test<uint8_t>(43, 11, 47, 19, channels);
@@ -906,27 +935,44 @@ TEST_P(ResizeLinearU8, Q15VerticalRounding) {
 
 #ifdef KLEIDICV_ALLOCATION_TESTS
 TEST_P(ResizeLinearU8, CannotAllocateBuffer) {
-  size_t channels = GetParam();
-  std::vector<uint8_t> src;
-  std::vector<uint8_t> dst;
-
-  src.resize(64UL * 2UL * channels);
-  dst.resize(36UL * 1UL * channels);
-  AllocationFailureMock::enable();
-  auto ret0 =
-      kleidicv_resize_linear(src.data(), 64 * channels, 64, 2, dst.data(),
-                             36 * channels, 36, 1, channels);
-  AllocationFailureMock::disable();
-  EXPECT_EQ(KLEIDICV_ERROR_ALLOCATION, ret0);
-
-  src.resize(100UL * 2UL * channels);
-  dst.resize(36UL * 1UL * channels);
-  AllocationFailureMock::enable();
-  auto ret1 =
-      kleidicv_resize_linear(src.data(), 100 * channels, 100, 2, dst.data(),
-                             36 * channels, 36, 1, channels);
-  AllocationFailureMock::disable();
-  EXPECT_EQ(KLEIDICV_ERROR_ALLOCATION, ret1);
+  constexpr size_t kSrcHeight = 2;
+  constexpr size_t kDstWidth = 36;
+  constexpr size_t kMaxAttempts = 8;
+  const size_t channels = GetParam();
+  for (size_t src_width : {64, 100}) {
+    const size_t src_stride = src_width * channels;
+    const size_t dst_stride = kDstWidth * channels;
+    std::vector<uint8_t> src(src_stride * kSrcHeight);
+    // A 2:1 vertical reduction uses direct interpolation on every backend.
+    size_t direct_allocations = 0;
+    for (size_t dst_height : {1, 2, 5}) {
+      std::vector<uint8_t> dst(dst_stride * dst_height);
+      size_t allowed = 0;
+      for (; allowed < kMaxAttempts; ++allowed) {
+        SCOPED_TRACE(::testing::Message()
+                     << "source width " << src_width << ", destination height "
+                     << dst_height << ", successful allocations " << allowed);
+        // Fail each setup allocation in turn, then let the same call succeed.
+        AllocationFailureMock::enable(allowed);
+        const auto status = kleidicv_resize_linear_u8(
+            src.data(), src_stride, src_width, kSrcHeight, dst.data(),
+            dst_stride, kDstWidth, dst_height, channels);
+        AllocationFailureMock::disable();
+        if (status == KLEIDICV_OK) {
+          break;
+        }
+        ASSERT_EQ(KLEIDICV_ERROR_ALLOCATION, status);
+      }
+      ASSERT_LT(allowed, kMaxAttempts);
+      if (dst_height == 1) {
+        EXPECT_GT(allowed, 0U);
+        direct_allocations = allowed;
+      } else {
+        // Both cached rows share one additional allocation.
+        EXPECT_EQ(direct_allocations + 1, allowed);
+      }
+    }
+  }
 }
 #endif
 

@@ -30,6 +30,8 @@ class ResizeGenericU8Backend final {
   using Operation = ResizeGenericU8Operation;
 
  public:
+  static constexpr double kRowCacheCutoff = 1.5;
+
   ResizeGenericU8Backend(size_t src_width, size_t dst_width) KLEIDICV_STREAMING
       : src_width_{src_width},
         dst_width_{dst_width},
@@ -70,36 +72,42 @@ class ResizeGenericU8Backend final {
 
   void interpolate_row(const uint8_t *src_top, const uint8_t *src_bottom,
                        uint8_t *dst, uint16_t yfrac) const KLEIDICV_STREAMING {
-    auto *src_index = src_indices_.get();
-    auto *indices_fractions = indices_fractions_.get();
-    const auto *full_end = src_index + full_vector_count_ / 2 * 2;
-    const auto *end = src_index + vector_count_;
-    const ptrdiff_t block_bytes = kTableBytesPerElement * vector_length_;
+    interpolate_row_impl<false>(src_top, src_bottom, dst, yfrac);
+  }
+
+  void interpolate_row_horizontal(const uint8_t *src,
+                                  uint8_t *dst) const KLEIDICV_STREAMING {
+    interpolate_row_impl<true>(src, src, dst, 0);
+  }
+
+  void interpolate_row_vertical(const uint8_t *cached_top,
+                                const uint8_t *cached_bottom, uint8_t *dst,
+                                ptrdiff_t dst_length,
+                                uint16_t yfrac) const KLEIDICV_STREAMING {
     ptrdiff_t dst_element_index = 0;
+    ptrdiff_t max2x = dst_length - 2 * vector_length_;
 
-    for (; src_index != full_end; src_index += 2) {
-      auto first = horizontal_block(*src_index, indices_fractions);
-      auto second =
-          horizontal_block(src_index[1], indices_fractions + block_bytes);
+    for (; dst_element_index <= max2x;
+         dst_element_index += 2 * vector_length_) {
+      svuint8x2_t top = load8x2_u8(&cached_top[dst_element_index]);
+      svuint8x2_t bottom = load8x2_u8(&cached_bottom[dst_element_index]);
+
       svuint8_t res0 =
-          interpolate_vector<false>(first, src_top, src_bottom, yfrac);
+          lerp(svget2(top, 0), svget2(bottom, 0), static_cast<int16_t>(yfrac));
       svuint8_t res1 =
-          interpolate_vector<false>(second, src_top, src_bottom, yfrac);
+          lerp(svget2(top, 1), svget2(bottom, 1), static_cast<int16_t>(yfrac));
+
       store8x2_u8(dst + dst_element_index, res0, res1);
-      indices_fractions += 2 * block_bytes;
-      dst_element_index += 2 * vector_length_;
     }
 
-    // Choose the lookup width once for all remaining blocks in this row.
-    if constexpr (kRatio > 1) {
-      if (kRatio * vector_length_ > kMaxLookupBytes) {
-        process_remaining_blocks<1>(src_index, end, indices_fractions, src_top,
-                                    src_bottom, yfrac, dst, dst_element_index);
-        return;
-      }
+    for (; dst_element_index < dst_length;
+         dst_element_index += vector_length_) {
+      svbool_t pg = svwhilelt_b8_s64(dst_element_index, dst_length);
+      svuint8_t top = svld1_u8(pg, &cached_top[dst_element_index]);
+      svuint8_t bottom = svld1_u8(pg, &cached_bottom[dst_element_index]);
+      svuint8_t res = lerp(top, bottom, static_cast<int16_t>(yfrac));
+      svst1(pg, &dst[dst_element_index], res);
     }
-    process_remaining_blocks<kRatio>(src_index, end, indices_fractions, src_top,
-                                     src_bottom, yfrac, dst, dst_element_index);
   }
 
  private:
@@ -345,7 +353,45 @@ class ResizeGenericU8Backend final {
     return svadd_u8_x(svptrue_b8(), a, svreinterpret_u8_s8(packed_delta));
   }
 
-  template <int kLookupRatio>
+  template <bool kHorizontalOnly>
+  void interpolate_row_impl(const uint8_t *src_top, const uint8_t *src_bottom,
+                            uint8_t *dst,
+                            uint16_t yfrac) const KLEIDICV_STREAMING {
+    auto *src_index = src_indices_.get();
+    auto *indices_fractions = indices_fractions_.get();
+    const auto *full_end = src_index + full_vector_count_ / 2 * 2;
+    const auto *end = src_index + vector_count_;
+    const ptrdiff_t block_bytes = kTableBytesPerElement * vector_length_;
+    ptrdiff_t dst_element_index = 0;
+
+    for (; src_index != full_end; src_index += 2) {
+      auto first = horizontal_block(*src_index, indices_fractions);
+      auto second =
+          horizontal_block(src_index[1], indices_fractions + block_bytes);
+      svuint8_t res0 = interpolate_vector<kHorizontalOnly, false>(
+          first, src_top, src_bottom, yfrac);
+      svuint8_t res1 = interpolate_vector<kHorizontalOnly, false>(
+          second, src_top, src_bottom, yfrac);
+      store8x2_u8(dst + dst_element_index, res0, res1);
+      indices_fractions += 2 * block_bytes;
+      dst_element_index += 2 * vector_length_;
+    }
+
+    // Choose the lookup width once for all remaining blocks in this row.
+    if constexpr (kRatio > 1) {
+      if (kRatio * vector_length_ > kMaxLookupBytes) {
+        process_remaining_blocks<kHorizontalOnly, 1>(
+            src_index, end, indices_fractions, src_top, src_bottom, yfrac, dst,
+            dst_element_index);
+        return;
+      }
+    }
+    process_remaining_blocks<kHorizontalOnly, kRatio>(
+        src_index, end, indices_fractions, src_top, src_bottom, yfrac, dst,
+        dst_element_index);
+  }
+
+  template <bool kHorizontalOnly, int kLookupRatio>
   void process_remaining_blocks(
       const uint64_t *src_index, const uint64_t *end,
       uint8_t *indices_fractions, const uint8_t *src_top,
@@ -357,7 +403,7 @@ class ResizeGenericU8Backend final {
       const auto lanes =
           std::min(block_length_, dst_length - dst_element_index);
       svbool_t pgdst = svwhilelt_b8_s64(0, lanes);
-      svuint8_t res = interpolate_vector<true, kLookupRatio>(
+      svuint8_t res = interpolate_vector<kHorizontalOnly, true, kLookupRatio>(
           horizontal_block(*src_index, indices_fractions), src_top, src_bottom,
           yfrac);
       svst1(pgdst, dst + dst_element_index, res);
@@ -424,7 +470,7 @@ class ResizeGenericU8Backend final {
     return lerp(left, right, svget2(weights, 0), svget2(weights, 1));
   }
 
-  template <bool kPredicated, int kLookupRatio = kRatio>
+  template <bool kHorizontalOnly, bool kPredicated, int kLookupRatio = kRatio>
   svuint8_t interpolate_vector(const HorizontalTableBlock &block,
                                const uint8_t *src_top,
                                const uint8_t *src_bottom,
@@ -439,9 +485,12 @@ class ResizeGenericU8Backend final {
 #endif
     svuint8_t top = interpolate_horizontal<kPredicated, kLookupRatio>(
         block, src_top, left_idx, right_idx, weights);
-    svuint8_t bottom = interpolate_horizontal<kPredicated, kLookupRatio>(
-        block, src_bottom, left_idx, right_idx, weights);
-    return lerp(top, bottom, static_cast<int16_t>(yfrac));
+    if constexpr (!kHorizontalOnly) {
+      svuint8_t bottom = interpolate_horizontal<kPredicated, kLookupRatio>(
+          block, src_bottom, left_idx, right_idx, weights);
+      top = lerp(top, bottom, static_cast<int16_t>(yfrac));
+    }
+    return top;
   }
 
   const size_t src_width_;

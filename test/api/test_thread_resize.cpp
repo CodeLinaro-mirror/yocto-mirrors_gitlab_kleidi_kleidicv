@@ -50,61 +50,47 @@ class ResizeThread : public testing::TestWithParam<P> {
     size_t test_width = 0, src_height = 0, thread_count = 0, channels = 0;
     std::tie(test_width, src_height, thread_count, channels) = GetParam();
     size_t src_width = 16 + test_width, dst_width = 21 * src_width / 20;
-    if (channels <= 1) {
-      check<uint8_t>(kleidicv_resize_linear_u8,
-                     kleidicv_thread_resize_linear_u8, thread_count, src_width,
-                     src_height, channels, dst_width, src_height + 1);
-    }
+    check<uint8_t>(kleidicv_resize_linear_u8, kleidicv_thread_resize_linear_u8,
+                   thread_count, src_width, src_height, channels, dst_width,
+                   src_height + 1);
   }
   void test_resize_u8_up_1_05_vertical_down() {
     size_t test_width = 0, src_height = 0, thread_count = 0, channels = 0;
     std::tie(test_width, src_height, thread_count, channels) = GetParam();
     size_t src_width = 16 + test_width, dst_width = 21 * src_width / 20;
-    if (channels <= 1) {
-      check<uint8_t>(kleidicv_resize_linear_u8,
-                     kleidicv_thread_resize_linear_u8, thread_count, src_width,
-                     src_height, channels, dst_width,
-                     std::max<size_t>(1, src_height - 1));
-    }
+    check<uint8_t>(kleidicv_resize_linear_u8, kleidicv_thread_resize_linear_u8,
+                   thread_count, src_width, src_height, channels, dst_width,
+                   std::max<size_t>(1, src_height - 1));
   }
   void test_resize_u8_up_1_6() {
     size_t test_width = 0, src_height = 0, thread_count = 0, channels = 0;
     std::tie(test_width, src_height, thread_count, channels) = GetParam();
     size_t src_width = 16 + test_width, dst_width = 8 * src_width / 5;
-    if (channels <= 1) {
-      check<uint8_t>(kleidicv_resize_linear_u8,
-                     kleidicv_thread_resize_linear_u8, thread_count, src_width,
-                     src_height, channels, dst_width, src_height + 3);
-    }
+    check<uint8_t>(kleidicv_resize_linear_u8, kleidicv_thread_resize_linear_u8,
+                   thread_count, src_width, src_height, channels, dst_width,
+                   src_height + 3);
   }
   void test_resize_u8_up_1_6_vertical_down() {
     size_t test_width = 0, src_height = 0, thread_count = 0, channels = 0;
     std::tie(test_width, src_height, thread_count, channels) = GetParam();
     size_t src_width = 16 + test_width, dst_width = 8 * src_width / 5;
-    if (channels <= 1) {
-      check<uint8_t>(kleidicv_resize_linear_u8,
-                     kleidicv_thread_resize_linear_u8, thread_count, src_width,
-                     src_height, channels, dst_width,
-                     std::max<size_t>(4, src_height) - 3);
-    }
+    check<uint8_t>(kleidicv_resize_linear_u8, kleidicv_thread_resize_linear_u8,
+                   thread_count, src_width, src_height, channels, dst_width,
+                   std::max<size_t>(4, src_height) - 3);
   }
   void test_resize_u8_down2() {
     size_t width = 0, height = 0, thread_count = 0, channels = 0;
     std::tie(width, height, thread_count, channels) = GetParam();
-    if (channels <= 3) {
-      check<uint8_t>(kleidicv_resize_linear_u8,
-                     kleidicv_thread_resize_linear_u8, thread_count, 16 * width,
-                     3 * height, channels, 9 * width, 2 * height);
-    }
+    check<uint8_t>(kleidicv_resize_linear_u8, kleidicv_thread_resize_linear_u8,
+                   thread_count, 16 * width, 3 * height, channels, 9 * width,
+                   2 * height);
   }
   void test_resize_u8_down3() {
     size_t width = 0, height = 0, thread_count = 0, channels = 0;
     std::tie(width, height, thread_count, channels) = GetParam();
-    if (channels <= 3) {
-      check<uint8_t>(kleidicv_resize_linear_u8,
-                     kleidicv_thread_resize_linear_u8, thread_count, 32 * width,
-                     3 * height, channels, 13 * width, 2 * height);
-    }
+    check<uint8_t>(kleidicv_resize_linear_u8, kleidicv_thread_resize_linear_u8,
+                   thread_count, 32 * width, 3 * height, channels, 13 * width,
+                   2 * height);
   }
 
   void test_resize_f32_2x2() {
@@ -399,12 +385,17 @@ struct PartialResizeScheduler {
 };
 
 TEST(ResizeThreadTest, U8PartialStripeMatchesPublicApi) {
-  constexpr size_t kSrcWidth = 16;
-  constexpr size_t kSrcHeight = 4;
+  // Half the source width with a different height ratio takes generic resize.
+  constexpr size_t kSrcWidth = 48;
+  constexpr size_t kSrcHeight = 16;
   constexpr size_t kDstWidth = 24;
-  constexpr size_t kDstHeight = 6;
-  constexpr size_t kYBegin = 2;
-  constexpr size_t kYEnd = 4;
+  constexpr size_t kDstHeight = 25;
+  // The scheduler sees eight three-row tasks. The last task also owns row 24.
+  constexpr size_t kTaskCount = 8;
+  constexpr size_t kTaskBegin = 2;
+  constexpr size_t kTaskEnd = 4;
+  constexpr size_t kFirstRow = 6;
+  constexpr size_t kEndRow = 12;
   constexpr uint8_t kSentinel = 0xA5;
   std::array<uint8_t, kSrcWidth * kSrcHeight> src = {};
   std::array<uint8_t, kDstWidth * kDstHeight> expected = {};
@@ -419,16 +410,17 @@ TEST(ResizeThreadTest, U8PartialStripeMatchesPublicApi) {
                                       kSrcHeight, expected.data(), kDstWidth,
                                       kDstWidth, kDstHeight, 1));
 
-  PartialResizeScheduler scheduler{
-      kYBegin, kYEnd, kDstHeight, [&] {
-        for (size_t y = 0; y < kDstHeight; ++y) {
-          for (size_t x = 0; x < kDstWidth; ++x) {
-            const size_t index = y * kDstWidth + x;
-            EXPECT_EQ(y >= kYBegin && y < kYEnd ? expected[index] : kSentinel,
-                      actual[index]);
-          }
-        }
-      }};
+  PartialResizeScheduler scheduler{kTaskBegin, kTaskEnd, kTaskCount, [&] {
+                                     for (size_t y = 0; y < kDstHeight; ++y) {
+                                       for (size_t x = 0; x < kDstWidth; ++x) {
+                                         const size_t index = y * kDstWidth + x;
+                                         EXPECT_EQ(y >= kFirstRow && y < kEndRow
+                                                       ? expected[index]
+                                                       : kSentinel,
+                                                   actual[index]);
+                                       }
+                                     }
+                                   }};
   ASSERT_EQ(KLEIDICV_OK, kleidicv_thread_resize_linear_u8(
                              src.data(), kSrcWidth, kSrcWidth, kSrcHeight,
                              actual.data(), kDstWidth, kDstWidth, kDstHeight, 1,

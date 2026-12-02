@@ -1259,6 +1259,19 @@ kleidicv_error_t kleidicv_thread_resize_linear_u8(
         kleidicv_resize_4x4_stripe_u8, kleidicv_resize_4x4_stripe_u8_sme, mt);
   }
 
+  // Exact half downscaling has no table setup and keeps one row per task.
+  const bool is_half_downscale =
+      src_width == 2 * dst_width && src_height == 2 * dst_height;
+  size_t min_batch_rows = 1;
+  if (!is_half_downscale) {
+    // Reuse horizontal tables across rows in each stripe. Keep at least
+    // eight tasks when the destination height permits.
+    constexpr size_t kTargetTaskCount = 8;
+    constexpr size_t kBatchRowLimit = 128;
+    min_batch_rows =
+        std::clamp<size_t>(dst_height / kTargetTaskCount, 1, kBatchRowLimit);
+  }
+
   auto callback = [=](size_t y_begin, size_t y_end) {
     return kleidicv::resize_linear_stripe_u8<false>(
         src, src_stride, src_width, src_height, y_begin, y_end, dst, dst_stride,
@@ -1271,9 +1284,10 @@ kleidicv_error_t kleidicv_thread_resize_linear_u8(
         src, src_stride, src_width, src_height, y_begin, y_end, dst, dst_stride,
         dst_width, dst_height, channels);
   };
-  return parallel_batches_with_sme(callback, sme_callback, mt, dst_height);
+  return parallel_batches_with_sme(callback, sme_callback, mt, dst_height,
+                                   min_batch_rows);
 #else
-  return parallel_batches(callback, mt, dst_height);
+  return parallel_batches(callback, mt, dst_height, min_batch_rows);
 #endif
 }
 
