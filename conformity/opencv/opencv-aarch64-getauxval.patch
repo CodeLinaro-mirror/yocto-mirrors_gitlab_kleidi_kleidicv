@@ -1,0 +1,52 @@
+// SPDX-FileCopyrightText: 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-FileCopyrightText: Copyright (C) 2000-2008, Intel Corporation, all rights reserved.
+// SPDX-FileCopyrightText: Copyright (C) 2009, Willow Garage Inc., all rights reserved.
+// SPDX-FileCopyrightText: Copyright (C) 2015, Itseez Inc., all rights reserved.
+// SPDX-FileCopyrightText: Third party copyrights are property of their respective owners.
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Use the process auxiliary vector on Linux/AArch64. Under QEMU user emulation,
+// /proc/self/auxv can describe the host CPU instead of the emulated CPU.
+// This patch applies to OpenCV 4.10, 4.14 and 5.1.
+
+diff --git a/modules/core/src/system.cpp b/modules/core/src/system.cpp
+--- a/modules/core/src/system.cpp
++++ b/modules/core/src/system.cpp
+@@ -143,6 +143,9 @@
+ #endif
+ #if defined __ANDROID__ || defined __linux__
+ #  include <linux/auxvec.h>
++#if defined __aarch64__
++#  include <sys/auxv.h>
++#endif
+ #endif
+ #endif
+ 
+@@ -584,6 +587,18 @@
+     #ifdef __aarch64__
+         have[CV_CPU_NEON] = true;
+         have[CV_CPU_FP16] = true;
++#if defined __linux__
++        // /proc/self/auxv may expose host capabilities under QEMU user emulation.
++        const unsigned long hwcap = getauxval(AT_HWCAP);
++        have[CV_CPU_NEON_DOTPROD] = (hwcap & (1UL << 20)) != 0; // HWCAP_ASIMDDP
++        have[CV_CPU_NEON_FP16] = (hwcap & (1UL << 10)) != 0; // HWCAP_ASIMDHP
++#ifdef CV_CPU_SVE
++        have[CV_CPU_SVE] = (hwcap & (1UL << 22)) != 0; // HWCAP_SVE
++#endif
++#if defined(AT_HWCAP2)
++        have[CV_CPU_NEON_BF16] = (getauxval(AT_HWCAP2) & (1UL << 14)) != 0; // HWCAP2_BF16
++#endif
++#else
+         int cpufile = open("/proc/self/auxv", O_RDONLY);
+ 
+         if (cpufile >= 0)
+@@ -610,6 +625,7 @@
+ 
+             close(cpufile);
+         }
++#endif
+     #elif defined __arm__ && defined __ANDROID__
+       #if defined HAVE_CPUFEATURES
+         CV_LOG_INFO(NULL, "calling android_getCpuFeatures() ...");

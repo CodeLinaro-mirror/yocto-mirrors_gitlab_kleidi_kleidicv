@@ -17,12 +17,16 @@ if [[ $(dpkg --print-architecture) = arm64 ]]; then
   : "${OPENCV_VERSION:=4.14.0}"
   : "${OPENCV_URL:=/opt/opencv-${OPENCV_VERSION}.tar.gz}"
 
+  work_dir="$(pwd)/build/ci/opencv-${OPENCV_VERSION}"
+  source_dir="${work_dir}/unpatched-opencv-src"
+  test_build="${work_dir}/conformity/opencv_kleidicv"
+
   # Try to build unpatched OpenCV with KleidiCV. Some OpenCV warnings need to be suppressed.
-  rm -rf build/ci/unpatched-opencv build/ci/unpatched-opencv-src
-  mkdir -p build/ci/unpatched-opencv-src
-  tar -xzf "${OPENCV_URL}" -C build/ci/unpatched-opencv-src
-  BUILD_ID="ci/unpatched-opencv" \
-  OPENCV_PATH="$(pwd)/build/ci/unpatched-opencv-src/opencv-${OPENCV_VERSION}" \
+  rm -rf "${work_dir}/unpatched-opencv" "${source_dir}"
+  mkdir -p "${source_dir}"
+  tar -xzf "${OPENCV_URL}" -C "${source_dir}"
+  BUILD_PATH="${work_dir}/unpatched-opencv" \
+  OPENCV_PATH="${source_dir}/opencv-${OPENCV_VERSION}" \
   CMAKE_EXE_LINKER_FLAGS="--rtlib=compiler-rt -fuse-ld=lld" \
   EXTRA_CMAKE_ARGS="\
     -DBUILD_SHARED_LIBS=OFF \
@@ -63,32 +67,32 @@ if [[ $(dpkg --print-architecture) = arm64 ]]; then
     -DCMAKE_COMPILE_WARNING_AS_ERROR=ON" \
   ./scripts/build-opencv.sh
 
-  BUILD_PATH="build/ci/conformity" \
+  OPENCV_VERSION="${OPENCV_VERSION}" \
+  OPENCV_URL="${OPENCV_URL}" \
+  BUILD_PATH="${work_dir}/conformity" \
   CLEAN="ON" \
     ./scripts/opencv-conformity-build.sh
 
-  ninja -C build/ci/conformity/opencv_kleidicv \
+  ninja -C "${test_build}" \
     opencv_test_imgproc \
     opencv_test_core \
     opencv_test_video
 
-  rm -rf build/ci/opencv_extra "build/ci/opencv_extra-${OPENCV_VERSION}"
-  tar xf "/opt/opencv-extra-${OPENCV_VERSION}.tar.gz" -C build/ci
-  mv "build/ci/opencv_extra-${OPENCV_VERSION}" build/ci/opencv_extra
-
-  pushd build/ci/opencv_extra/testdata/cv
+  extra_dir="${work_dir}/opencv_extra-${OPENCV_VERSION}"
+  rm -rf "${extra_dir}"
+  tar xf "/opt/opencv-extra-${OPENCV_VERSION}.tar.gz" -C "${work_dir}"
+  export OPENCV_TEST_DATA_PATH="${extra_dir}/testdata"
+  pushd "${OPENCV_TEST_DATA_PATH}/cv"
 
   join_strings_with_colon() {
-    local array="${1}"
-    # shellcheck disable=SC2068
-    # Here array should be re-splitted.
-    array="$(printf ":%s" ${array[@]})"
-    echo "${array:1}"
+    local IFS=:
+    echo "$*"
   }
 
   IMGPROC_TEST_PATTERNS=(
     '*Imgproc_ColorGray*'
     '*Imgproc_ColorRGB*'
+    '*ImgProc_BGR2RGBA.*'
     '*Imgproc_ColorYUV*'
     '*ImgProc_cvtColorTwoPlane*'
     '*ImgProc_RGB2YUV*'
@@ -96,20 +100,27 @@ if [[ $(dpkg --print-architecture) = arm64 ]]; then
     '*cvtColorUYVY*'
     '*Imgproc_cvtColor_BE*'
     '*Imgproc_Threshold*'
+    # Morphology.iterated exercises both erode and dilate on 4.x and 5.x.
     '*Imgproc_Morphology*'
-    '*Imgproc_GaussianBlur*'
-    '*Imgproc_Sobel*'
-    '*Imgproc_Resize*'
     '*Imgproc_Dilate*'
     '*Imgproc_Erode*'
+    '*Imgproc_GaussianBlur*'
+    '*GaussianBlur_Bitexact.*'
+    '*GaussianBlurVsBitexact.approx/*'
+    '*Imgproc_Sobel*'
+    '*Imgproc_FilterSupportedFormats.normal/*'
+    '*Imgproc_sepFilter2D*'
+    '*Imgproc_Resize*'
+    '*Resize.*'
+    '*Resize_Bitexact*'
     '*Imgproc_PyramidDown*'
+    '*Imgproc_Pyrdown.issue_12961'
     '*Imgproc_Remap*'
     '*Imgproc_MedianBlur*'
     '*Imgproc_Warp*'
-    '*Imgproc_CopyMakeBorder*'
   )
-  IMGPROC_TEST_PATTERNS_STR="$(join_strings_with_colon "${IMGPROC_TEST_PATTERNS[*]}")"
-  ../../../conformity/opencv_kleidicv/bin/opencv_test_imgproc \
+  IMGPROC_TEST_PATTERNS_STR="$(join_strings_with_colon "${IMGPROC_TEST_PATTERNS[@]}")"
+  "${test_build}"/bin/opencv_test_imgproc \
     --gtest_filter="${IMGPROC_TEST_PATTERNS_STR}"
 
   CORE_TEST_PATTERNS=(
@@ -122,26 +133,35 @@ if [[ $(dpkg --print-architecture) = arm64 ]]; then
     '*Core_FlipInplace/*'
     '*Core_Rotate/*'
     '*Core_Transpose/*'
+    '*Core_Transpose_C3.accuracy/*'
     '*MinMaxLoc*'
     '*Core_ConvertScale/*'
+    '*Core_ConvertScaleFp16/*'
+    '*Core_ConvertTo.*'
     '*Core_Exp/*'
     '*Core_Sum/*'
+    '*Core_Split.*'
+    '*Core_Merge.*'
     '*Core_MinMaxIdx*'
     '*Core_minMaxIdx*'
     '*Core_Array*'
     'Compare*'
+    '*Core_Cmp/*'
+    '*Core_CmpS/*'
+    '*Core_InRange/*'
     '*Core_InRangeS/*'
+    '*Core_CopyMakeBorder.empty_src_and_overflow'
     '*Core_Mat.copyMakeBoderUndefinedBehavior*'
   )
-  CORE_TEST_PATTERNS_STR="$(join_strings_with_colon "${CORE_TEST_PATTERNS[*]}")"
-  ../../../conformity/opencv_kleidicv/bin/opencv_test_core \
+  CORE_TEST_PATTERNS_STR="$(join_strings_with_colon "${CORE_TEST_PATTERNS[@]}")"
+  "${test_build}"/bin/opencv_test_core \
     --gtest_filter="${CORE_TEST_PATTERNS_STR}"
 
   VIDEO_TEST_PATTERNS=(
-    'Video_OpticalFlowPyrLK.accuracy'
+    'Video_OpticalFlowPyrLK.*'
   )
-  VIDEO_TEST_PATTERNS_STR="$(join_strings_with_colon "${VIDEO_TEST_PATTERNS[*]}")"
-  ../../../conformity/opencv_kleidicv/bin/opencv_test_video \
+  VIDEO_TEST_PATTERNS_STR="$(join_strings_with_colon "${VIDEO_TEST_PATTERNS[@]}")"
+  "${test_build}"/bin/opencv_test_video \
     --gtest_filter="${VIDEO_TEST_PATTERNS_STR}"
 
   popd

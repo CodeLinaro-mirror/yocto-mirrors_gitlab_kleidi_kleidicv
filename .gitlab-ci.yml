@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # If changing this image ID, please also change it in .devcontainer/Dockerfile
-image: registry.gitlab.arm.com/kleidi/kleidicv:27
+image: registry.gitlab.arm.com/kleidi/kleidicv:28
 
 variables:
   KUBERNETES_CPU_REQUEST: "16"
@@ -73,7 +73,7 @@ gcc-build-test:
     reports:
       junit: build/ci/test-results/**/*.xml
 
-opencv-conformity-neon:
+opencv-4.x-conformity-neon:
   extends: .common
   variables:
     KUBERNETES_CPU_REQUEST: "8"
@@ -81,7 +81,7 @@ opencv-conformity-neon:
   script:
     - scripts/ci-opencv-conformity-neon.sh
 
-opencv-conformity-sve128:
+opencv-4.x-conformity-sve128:
   extends: .common
   variables:
     KUBERNETES_CPU_REQUEST: "8"
@@ -89,7 +89,7 @@ opencv-conformity-sve128:
   script:
     - scripts/ci-opencv-conformity-sve128.sh
 
-opencv-conformity-sme:
+opencv-4.x-conformity-sme:
   extends: .common
   variables:
     KUBERNETES_CPU_REQUEST: "8"
@@ -97,11 +97,47 @@ opencv-conformity-sme:
   script:
     - scripts/ci-opencv-conformity-sme.sh
 
-opencv-tests:
+opencv-4.x-tests:
   extends: .common
   variables:
     KUBERNETES_CPU_REQUEST: "8"
     KUBERNETES_MEMORY_REQUEST: "8Gi"
+  script:
+    - scripts/ci-opencv-tests.sh
+
+opencv-5.x-conformity-neon:
+  extends: .common
+  variables:
+    KUBERNETES_CPU_REQUEST: "8"
+    KUBERNETES_MEMORY_REQUEST: "8Gi"
+    OPENCV_VERSION: "5.1.0"
+  script:
+    - scripts/ci-opencv-conformity-neon.sh
+
+opencv-5.x-conformity-sve128:
+  extends: .common
+  variables:
+    KUBERNETES_CPU_REQUEST: "8"
+    KUBERNETES_MEMORY_REQUEST: "8Gi"
+    OPENCV_VERSION: "5.1.0"
+  script:
+    - scripts/ci-opencv-conformity-sve128.sh
+
+opencv-5.x-conformity-sme:
+  extends: .common
+  variables:
+    KUBERNETES_CPU_REQUEST: "8"
+    KUBERNETES_MEMORY_REQUEST: "8Gi"
+    OPENCV_VERSION: "5.1.0"
+  script:
+    - scripts/ci-opencv-conformity-sme.sh
+
+opencv-5.x-tests:
+  extends: .common
+  variables:
+    KUBERNETES_CPU_REQUEST: "8"
+    KUBERNETES_MEMORY_REQUEST: "8Gi"
+    OPENCV_VERSION: "5.1.0"
   script:
     - scripts/ci-opencv-tests.sh
 

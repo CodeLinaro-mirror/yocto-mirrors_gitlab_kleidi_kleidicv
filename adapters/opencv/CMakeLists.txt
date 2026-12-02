@@ -17,6 +17,7 @@ target_link_libraries(kleidicv_hal PUBLIC kleidicv kleidicv_thread)
 target_include_directories(kleidicv_hal PRIVATE
   ${KLEIDICV_HAL_INCLUDE_DIRS}
   ${CMAKE_CURRENT_LIST_DIR}
+  ${CMAKE_CURRENT_LIST_DIR}/../../
   ${OpenCV_SOURCE_DIR}/modules/core/include
   ${OpenCV_SOURCE_DIR}/modules/imgproc/include
 )

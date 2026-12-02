@@ -22,4 +22,7 @@ if [[ $(dpkg --print-architecture) = arm64 ]]; then
   # Check OpenCV-KleidiCV integration
   CLEAN="ON" scripts/ci-opencv-tests.sh
   scripts/run_opencv_conformity_checks.sh
+
+  CLEAN="ON" OPENCV_VERSION="5.1.0" scripts/ci-opencv-tests.sh
+  OPENCV_VERSION="5.1.0" scripts/run_opencv_conformity_checks.sh
 fi

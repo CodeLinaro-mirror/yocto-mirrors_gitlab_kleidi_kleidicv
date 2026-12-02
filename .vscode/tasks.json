@@ -367,7 +367,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Run OpenCV CI",
+      "label": "Run OpenCV 4.x CI",
       "type": "shell",
       "command": "bash",
       "args": [
@@ -377,7 +377,17 @@
       "problemMatcher": []
     },
     {
-      "label": "Run OpenCV conformity checks",
+      "label": "Run OpenCV 5.x CI",
+      "type": "shell",
+      "command": "bash",
+      "args": [
+        "-c",
+        "CLEAN=ON OPENCV_VERSION=5.1.0 \"${workspaceFolder}/scripts/ci-opencv-tests.sh\" && OPENCV_VERSION=5.1.0 \"${workspaceFolder}/scripts/run_opencv_conformity_checks.sh\""
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Run OpenCV 4.x conformity checks",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/run_opencv_conformity_checks.sh",
       "problemMatcher": "$gcc",
@@ -385,7 +395,21 @@
         "env": {
           "CMAKE_TOOLCHAIN_FILE": "${workspaceFolder}/.devcontainer/clang_toolchain.cmake",
           "OPENCV_VERSION": "4.14.0",
-          "OPENCV_URL": "/opt/opencv-4.14.0.tar.gz"
+        }
+      },
+      "group": {
+        "kind": "test"
+      }
+    },
+    {
+      "label": "Run OpenCV 5.x conformity checks",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/run_opencv_conformity_checks.sh",
+      "problemMatcher": "$gcc",
+      "options": {
+        "env": {
+          "CMAKE_TOOLCHAIN_FILE": "${workspaceFolder}/.devcontainer/clang_toolchain.cmake",
+          "OPENCV_VERSION": "5.1.0",
         }
       },
       "group": {

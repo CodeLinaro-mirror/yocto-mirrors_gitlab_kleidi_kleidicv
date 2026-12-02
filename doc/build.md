@@ -29,9 +29,11 @@ For details of which OpenCV function are accelerated by KleidiCV see
 
 ### Get and patch OpenCV source
 
-This version of KleidiCV is compatible with [OpenCV](https://opencv.org) version 4.14 and later.
+This version of KleidiCV is compatible with the following [OpenCV](https://opencv.org) releases:
+- 4.x releases from 4.10.0 to and including 4.14.0.
+- 5.1.0.
+
 Earlier versions of KleidiCV are compatible with earlier versions of OpenCV.
-OpenCV 5.x support is experimental.
 
 Integration consists of the following steps:
 1. Download OpenCV sources:
@@ -44,6 +46,9 @@ cd opencv-4.14.0
 ```
 patch -p1 < path/to/kleidicv/adapters/opencv/opencv-4.14.patch
 ```
+
+In case of integrating with a 5.x release use the `adapters/opencv/opencv-5.1.patch` file.
+
 (It can happen that the current patch file is empty. In that case the patch command outputs a warning, but it is not an issue.)
 
 ### Build

@@ -80,10 +80,18 @@ ENV PATH=${PATH}:/usr/lib/llvm-${LLVM_VERSION}/bin:/root/.local/bin
 ENV CC=clang-${LLVM_VERSION}
 ENV CXX=clang++-${LLVM_VERSION}
 
-ARG OPENCV_VERSION=4.14.0
+ARG OPENCV_VERSION_4X=4.14.0
 RUN wget \
-  https://github.com/opencv/opencv/archive/refs/tags/${OPENCV_VERSION}.tar.gz \
-  -O /opt/opencv-${OPENCV_VERSION}.tar.gz
+  https://github.com/opencv/opencv/archive/refs/tags/${OPENCV_VERSION_4X}.tar.gz \
+  -O /opt/opencv-${OPENCV_VERSION_4X}.tar.gz
 RUN wget \
-  https://github.com/opencv/opencv_extra/archive/refs/tags/${OPENCV_VERSION}.tar.gz \
-  -O /opt/opencv-extra-${OPENCV_VERSION}.tar.gz
+  https://github.com/opencv/opencv_extra/archive/refs/tags/${OPENCV_VERSION_4X}.tar.gz \
+  -O /opt/opencv-extra-${OPENCV_VERSION_4X}.tar.gz
+
+ARG OPENCV_VERSION_5X=5.1.0
+RUN wget \
+  https://github.com/opencv/opencv/archive/refs/tags/${OPENCV_VERSION_5X}.tar.gz \
+  -O /opt/opencv-${OPENCV_VERSION_5X}.tar.gz
+RUN wget \
+  https://github.com/opencv/opencv_extra/archive/refs/tags/${OPENCV_VERSION_5X}.tar.gz \
+  -O /opt/opencv-extra-${OPENCV_VERSION_5X}.tar.gz

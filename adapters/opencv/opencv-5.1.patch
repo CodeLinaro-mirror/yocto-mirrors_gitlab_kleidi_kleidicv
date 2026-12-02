@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024-2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
+// SPDX-FileCopyrightText: 2024 - 2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
 // SPDX-FileCopyrightText: Copyright (C) 2000-2022, Intel Corporation, all rights reserved.
 // SPDX-FileCopyrightText: Copyright (C) 2009-2011, Willow Garage Inc., all rights reserved.
 // SPDX-FileCopyrightText: Copyright (C) 2009-2016, NVIDIA Corporation, all rights reserved.
@@ -8,15 +8,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2019-2023, Xperience AI, all rights reserved.
 // SPDX-FileCopyrightText: Copyright (C) 2019-2022, Shenzhen Institute of Artificial Intelligence and Robotics for Society, all rights reserved.
 // SPDX-FileCopyrightText: Copyright (C) 2022-2023, Southern University of Science And Technology, all rights reserved.
+// SPDX-FileCopyrightText: Copyright (C) 2023-2025, OpenCV AI, all rights reserved.
 // SPDX-FileCopyrightText: Third party copyrights are property of their respective owners.
 //
 // SPDX-License-Identifier: Apache-2.0
 
 diff --git a/modules/core/src/copy.cpp b/modules/core/src/copy.cpp
-index 61f7d57457..1ac408fe63 100644
+index df0986553f..3507121754 100644
 --- a/modules/core/src/copy.cpp
 +++ b/modules/core/src/copy.cpp
-@@ -1263,6 +1263,10 @@ void cv::copyMakeBorder( InputArray _src, OutputArray _dst, int top, int bottom,
+@@ -1282,6 +1282,10 @@ void cv::copyMakeBorder( InputArray _src, OutputArray _dst, int top, int bottom,
  
      borderType &= ~BORDER_ISOLATED;
  

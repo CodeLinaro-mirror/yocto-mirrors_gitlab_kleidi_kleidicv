@@ -18,7 +18,8 @@ string(REGEX REPLACE "\.[^\.]+$" "" OPENCV_PATCH_VERSION ${OPENCV_VERSION})
 # List of patch files to apply (add new patches here).
 set(OPENCV_PATCH_FILES
     "${CMAKE_CURRENT_LIST_DIR}/../../adapters/opencv/opencv-${OPENCV_PATCH_VERSION}.patch"
-    "${CMAKE_CURRENT_LIST_DIR}/opencv-${OPENCV_PATCH_VERSION}-fast-math-rounding.patch")
+    "${CMAKE_CURRENT_LIST_DIR}/opencv-${OPENCV_PATCH_VERSION}-fast-math-rounding.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/opencv-aarch64-getauxval.patch")
 
 # Check if a patch file has non-comment content.
 function(patch_has_content patch_file result_var)
@@ -53,6 +54,22 @@ endif()
 
 include(FetchContent)
 
+set(conformity_opencv_modules core imgproc video)
+if(OPENCV_VERSION VERSION_GREATER_EQUAL "5.0")
+  list(APPEND conformity_opencv_modules geometry features flann)
+endif()
+
+# Handle OpenCV's BUILD_LIST CMake option
+if(BUILD_LIST)
+  set(BUILD_LIST "${BUILD_LIST}" CACHE STRING "OpenCV modules to build")
+  list(APPEND BUILD_LIST ${conformity_opencv_modules})
+endif()
+
+# OpenCV caches disabled modules, including those excluded by an earlier BUILD_LIST.
+foreach(module IN LISTS conformity_opencv_modules)
+  set(BUILD_opencv_${module} ON CACHE BOOL "Build OpenCV ${module} module" FORCE)
+endforeach()
+
 FetchContent_Declare(
   OpenCV
   URL ${OPENCV_URL}
@@ -60,6 +77,13 @@ FetchContent_Declare(
 )
 
 FetchContent_MakeAvailable(OpenCV)
+
+set(conformity_opencv_libraries)
+set(conformity_opencv_include_dirs ${CMAKE_BINARY_DIR})
+foreach(module IN LISTS conformity_opencv_modules)
+  list(APPEND conformity_opencv_libraries opencv_${module})
+  list(APPEND conformity_opencv_include_dirs ${OpenCV_SOURCE_DIR}/modules/${module}/include)
+endforeach()
 
 file(GLOB conformity_test_sources CONFIGURE_DEPENDS "test_*.cpp")
 
@@ -73,18 +97,13 @@ add_executable(
 
 target_link_libraries(
   manager
-  opencv_core
-  opencv_imgproc
-  opencv_video
+  ${conformity_opencv_libraries}
 )
 
 target_include_directories(
   manager
   PRIVATE
-    ${CMAKE_BINARY_DIR}
-    ${OpenCV_SOURCE_DIR}/modules/core/include
-    ${OpenCV_SOURCE_DIR}/modules/imgproc/include
-    ${OpenCV_SOURCE_DIR}/modules/video/include
+    ${conformity_opencv_include_dirs}
 )
 
 target_compile_definitions(
@@ -111,18 +130,13 @@ add_executable(
 
 target_link_libraries(
   subordinate
-  opencv_core
-  opencv_imgproc
-  opencv_video
+  ${conformity_opencv_libraries}
 )
 
 target_include_directories(
   subordinate
   PRIVATE
-    ${CMAKE_BINARY_DIR}
-    ${OpenCV_SOURCE_DIR}/modules/core/include
-    ${OpenCV_SOURCE_DIR}/modules/imgproc/include
-    ${OpenCV_SOURCE_DIR}/modules/video/include
+    ${conformity_opencv_include_dirs}
 )
 
 target_compile_definitions(

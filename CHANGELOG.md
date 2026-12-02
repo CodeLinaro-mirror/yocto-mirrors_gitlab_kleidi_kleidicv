@@ -15,6 +15,9 @@ This changelog aims to follow the guiding principles of
 
 ## 26.12 - not yet released
 
+### Added
+- Support for OpenCV 5.1.
+
 ### Changed
 - Image operations now reject zero source or destination dimensions and explicit
   channel counts outside `[1, KLEIDICV_MAXIMUM_CHANNEL_COUNT]` with

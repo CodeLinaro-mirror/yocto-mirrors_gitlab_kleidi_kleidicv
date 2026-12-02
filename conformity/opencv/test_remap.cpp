@@ -172,14 +172,9 @@ bool test_remap_f32(int index, RecreatedMessageQueue& request_queue,
       cv::Mat mapy_mat = map_mat.rowRange(h, map_mat.rows);
       for (size_t y = 0; y < h; ++y) {
         for (size_t x = 0; x < w; ++x) {
-          // Values from -0.49 to 0.49, so exactly 0.5 is excluded
-
-          // Reason: When rounding floating point values to integer, OpenCV does
-          // scalar rounding that works differently based on the rounding
-          // environment. E.g. it can use "Rounding to nearest, ties to even",
-          // while KleidiCV always uses "Rounding to nearest, towards plus
-          // infinity". To prevent these differences, values with exactly 0.5
-          // fractional part are excluded.
+          // Values from -0.49 to 0.49, so exactly 0.5 is excluded to avoid
+          // rounding differences. Rounding is testeed separately with
+          // test_remap_f32_nearest_rounding.
           float divisor = (1.01 * 0x1p32);
           float epsilon = 0x1p-16;
           float fractionX = rng.next() / divisor - 0.5F + epsilon;
@@ -199,26 +194,36 @@ bool test_remap_f32(int index, RecreatedMessageQueue& request_queue,
       cv::Mat expected_mat = get_expected_from_subordinate(
           index, request_queue, reply_queue, map_mat);
 
-      bool success = false;
+      uint8_t u8_threshold = 0;
+      uint16_t u16_threshold = 0;
 
-      if constexpr (Interpolation == cv::INTER_NEAREST) {
-        success =
-            (CV_MAT_DEPTH(Format) == CV_8U &&
-             !are_matrices_different<uint8_t>(0, actual_mat, expected_mat)) ||
-            (CV_MAT_DEPTH(Format) == CV_16U &&
-             !are_matrices_different<uint16_t>(0, actual_mat, expected_mat));
-      } else {
-        // Reference algorithm in OpenCV uses integer interpolation with 5 bits
-        // fractional part while KleidiCV uses float arithmetic. That means
-        // KleidiCV has better accuracy, so a difference is expected between
-        // OpenCV and KleidiCV results. Please check the remap accuracy test in
-        // this file for more details.
-        success =
-            (CV_MAT_DEPTH(Format) == CV_8U &&
-             !are_matrices_different<uint8_t>(8, actual_mat, expected_mat)) ||
-            (CV_MAT_DEPTH(Format) == CV_16U &&
-             !are_matrices_different<uint16_t>(2032, actual_mat, expected_mat));
+      if constexpr (Interpolation == cv::INTER_LINEAR) {
+#if CV_VERSION_MAJOR == 5
+        if (CV_MAT_CN(Format) == 2) {
+#endif
+          // Reference algorithm in OpenCV (in case of 2 channels for OpenCV 5.x
+          // and for 1 and 2 channels for OpenCV 4.x) uses integer
+          // interpolation with 5 bits fractional part while KleidiCV uses float
+          // arithmetic. That means KleidiCV has better accuracy, so a
+          // difference is expected between OpenCV and KleidiCV results. Please
+          // check the remap accuracy test in this file for more details.
+          u8_threshold = 8;
+          u16_threshold = 2032;
+#if CV_VERSION_MAJOR == 5
+        } else {
+          // Let pass rounding differences.
+          u8_threshold = 1;
+          u16_threshold = 1;
+        }
+#endif
       }
+
+      bool success = (CV_MAT_DEPTH(Format) == CV_8U &&
+                      !are_matrices_different<uint8_t>(u8_threshold, actual_mat,
+                                                       expected_mat)) ||
+                     (CV_MAT_DEPTH(Format) == CV_16U &&
+                      !are_matrices_different<uint16_t>(
+                          u16_threshold, actual_mat, expected_mat));
 
       if (!success) {
         fail_print_matrices(w, h, source_mat, actual_mat, expected_mat);
@@ -277,6 +282,8 @@ bool test_remap_f32_nearest_rounding(int index,
 
 #endif
 
+#if CV_VERSION_MAJOR == 4
+
 template <typename T>
 cv::Mat exec_remap_f32_linear_accuracy(cv::Mat& map) {
   // These vaules can trigger biggest difference in the result.
@@ -289,7 +296,7 @@ cv::Mat exec_remap_f32_linear_accuracy(cv::Mat& map) {
 }
 
 #if MANAGER
-// Reference algorithm in OpenCV uses integer interpolation with 5 bits
+// Reference algorithm in OpenCV 4.x uses integer interpolation with 5 bits
 // fractional part while KleidiCV uses float arithmetic for the linear
 // extrapolation.
 //
@@ -371,6 +378,8 @@ bool test_remap_f32_linear_accuracy(int index,
 }
 #endif
 
+#endif
+
 static void empty_remap(const cv::Mat& input, cv::Mat& output) {
   cv::remap(input, output, cv::Mat(4, 4, CV_32FC1, cv::Scalar(0)),
             cv::Mat(4, 4, CV_32FC1, cv::Scalar(0)), cv::INTER_LINEAR);
@@ -423,8 +432,10 @@ std::vector<test>& remap_tests_get() {
     TEST("RemapF32 uint8 Constant Nearest rounding 2ch", (test_remap_f32_nearest_rounding<uint8_t, CV_8UC2, cv::BORDER_CONSTANT>), (exec_remap_f32<uint8_t, CV_8UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
     TEST("RemapF32 uint16 Constant Nearest rounding 2ch", (test_remap_f32_nearest_rounding<uint16_t, CV_16UC2, cv::BORDER_CONSTANT>), (exec_remap_f32<uint16_t, CV_16UC2, cv::INTER_NEAREST, cv::BORDER_CONSTANT, 12321>)),
 
+#if CV_VERSION_MAJOR == 4
     TEST("RemapF32 Linear uint8 accuracy", test_remap_f32_linear_accuracy<uint8_t>, exec_remap_f32_linear_accuracy<uint8_t>),
     TEST("RemapF32 Linear uint16 accuracy", test_remap_f32_linear_accuracy<uint16_t>, exec_remap_f32_linear_accuracy<uint16_t>)
+#endif
   };
   // clang-format on
   return tests;

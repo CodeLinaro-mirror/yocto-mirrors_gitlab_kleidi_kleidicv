@@ -6,8 +6,14 @@
 #include <type_traits>
 #include <vector>
 
+#include "opencv2/core/version.hpp"
+#include "opencv2/imgproc.hpp"
 #include "opencv2/video.hpp"
 #include "tests.h"
+
+#if CV_VERSION_MAJOR >= 5
+#include "opencv2/geometry/2d.hpp"
+#endif
 
 static cv::Mat exec_standalone_lucas_kanade_alg(cv::Mat& input_mat) {
   int mid = input_mat.rows / 2;

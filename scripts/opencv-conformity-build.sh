@@ -50,7 +50,6 @@ common_cmake_args=(
   "-DWITH_OPENEXR=OFF"
   "-DWITH_JPEG=OFF"
   "-DWITH_WEBP=OFF"
-  "-DWITH_PNG=OFF"
   "-DWITH_TIFF=OFF"
   "-DWITH_V4L=OFF"
   "-DWITH_OPENCL=OFF"

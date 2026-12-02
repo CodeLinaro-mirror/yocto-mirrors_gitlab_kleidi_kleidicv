@@ -13,7 +13,7 @@ SCRIPT_PATH="$(realpath "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)")"
 : "${CLEAN:=OFF}"
 : "${OPENCV_VERSION:=4.14.0}"
 : "${OPENCV_URL:=/opt/opencv-${OPENCV_VERSION}.tar.gz}"
-: "${BUILD_PATH:=${SCRIPT_PATH}/../build/conformity}"
+: "${BUILD_PATH:=${SCRIPT_PATH}/../build/conformity-${OPENCV_VERSION}}"
 
 OPENCV_DEFAULT_PATH="${BUILD_PATH}/opencv_default"
 OPENCV_KLEIDICV_PATH="${BUILD_PATH}/opencv_kleidicv"

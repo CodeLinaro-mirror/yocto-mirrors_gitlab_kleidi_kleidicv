@@ -78,6 +78,15 @@ bool test_warp_perspective(int index, RecreatedMessageQueue& request_queue,
         }
         tolerance = 0;
       } else {
+        // Perspective calculation in float greatly amplifies any small errors
+        // coming from precision innaccuracies, let it be Fused-Multiply-Add or
+        // just the limitation of the single precision float. Taking the
+        // fractional part of a value in the thousands' range decreases the
+        // precision by 3 decimal digits, and the single precision float only
+        // has 7 decimal digits. Doing a linear interpolation between 0 and 255
+        // would decrease it even more, but ensuring that neighbouring pixels
+        // have neighbouring values decreases this effect by more than 2 decimal
+        // digits so it can be expected that the error won't be bigger than 1.
         for (size_t row = 0; row < h; ++row) {
           for (size_t column = 0; column < w; ++column) {
             source_mat.at<ScalarType>(row, column) = abs(

@@ -14,6 +14,7 @@
 #include "kleidicv/filters/blur_and_downsample.h"
 #include "kleidicv/filters/gaussian_blur.h"
 #include "kleidicv/kleidicv.h"
+#include "kleidicv/src/transform/transform_common.h"
 #include "kleidicv_thread/kleidicv_thread.h"
 #include "opencv2/core/base.hpp"
 #include "opencv2/core/cvdef.h"
@@ -1727,6 +1728,14 @@ int warp_perspective(int src_type, const uchar *src_data, size_t src_step,
   for (size_t i = 0; i < 9; ++i) {
     transformation[i] = static_cast<float>(transformation_f64[i]);
   }
+
+#if CV_VERSION_MAJOR == 5
+  // OpenCV 5.x handles divison by zero defferently than 4.x releases, and
+  // KleidiCV conforms to 4.x.
+  if (weight_may_be_zero(transformation, dst_width, 0, dst_height)) {
+    return CV_HAL_ERROR_NOT_IMPLEMENTED;
+  }
+#endif
 
   kleidicv_interpolation_type_t kleidicv_interpolation;
   if (from_opencv(interpolation, kleidicv_interpolation)) {
