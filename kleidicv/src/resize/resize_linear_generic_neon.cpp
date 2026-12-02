@@ -4,8 +4,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <variant>
 
 #include "kleidicv/ctypes.h"
 #include "kleidicv/resize/resize_linear.h"
@@ -22,26 +20,10 @@ kleidicv_error_t kleidicv_resize_generic_stripe_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     size_t y_begin, size_t y_end, uint8_t *dst,  // NOLINT
     size_t dst_stride, size_t dst_width, size_t dst_height) {
-  resize_linear_generic_u8::RowInterpolationConstantsGenerator<
-      kRatio, kChannels, kUpsize>
-      generator{src_width, dst_width};
-
-  auto row_interpolation_constants_variant = generator();
-
-  if (auto *err =
-          std::get_if<kleidicv_error_t>(&row_interpolation_constants_variant)) {
-    return *err;
-  }
-  auto &row_interpolation_constants =
-      *std::get_if<resize_linear_generic_u8::RowInterpolationConstants>(
-          &row_interpolation_constants_variant);
-
-  resize_linear_generic_u8::ResizeGenericU8Operation<kRatio, kChannels, kUpsize>
-      operation(src, src_stride, src_height, y_begin, y_end, dst, dst_stride,
-                dst_height);
-  operation.process_rows(row_interpolation_constants);
-
-  return KLEIDICV_OK;
+  return resize_linear_generic_u8::ResizeGenericU8Operation::process_stripe<
+      resize_linear_generic_u8::ResizeGenericU8Backend, kRatio, kChannels,
+      kUpsize>(src, src_stride, src_width, src_height, y_begin, y_end, dst,
+               dst_stride, dst_width, dst_height);
 }
 
 #define KLEIDICV_INSTANTIATE_TEMPLATE(ratio, channels, up)           \

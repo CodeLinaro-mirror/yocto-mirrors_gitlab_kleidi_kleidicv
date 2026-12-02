@@ -2579,17 +2579,13 @@ KLEIDICV_API_DECLARATION(kleidicv_erode_u8_sme, const uint8_t *src,
 /// a source pixel of error. Rounding the fractional part to Q15 adds at most
 /// `1 / 65536`, so the combined contribution is at most `3 * 255 / 131072` of
 /// an output level per dimension. The horizontal intermediate is rounded to
-/// uint8 before the vertical step; its error is blended by the vertical
-/// weights instead of being added for both source rows. For directly
-/// calculated coordinates these effects can change the final rounded result
-/// by at most `1`.
+/// uint8 before the vertical step. The vertical weights blend the rounding
+/// errors of the two source rows. The final rounded result differs from
+/// exact bilinear interpolation rounded to uint8 by at most `1`.
 ///
-/// Horizontal vector coordinates are advanced in Q32 fixed point and rounded
-/// to Q16 when interpolation constants are emitted. Across the maximum
-/// supported width, recurrence deviation is at most `1 / 2048` of a source
-/// pixel; composing the Q16 vector-lane offsets can add at most `1 / 65536`.
-/// Including those effects, the biggest difference compared to a perfect
-/// uint8 result is `1`.
+/// Each axis maps the absolute destination pixel centre using the full source
+/// and destination sizes. All backends use the same coordinate and weight
+/// calculations, independent of vector length and stripe boundaries.
 ///
 /// @param[in] src      Pointer to the source data. Must be non-null.
 /// @param[in] src_stride
