@@ -1484,6 +1484,10 @@ int convertScale(const uchar *src_data, size_t src_step, uchar *dst_data,
 int exp32f(const float *src, float *dst, int len) {
   auto mt = get_multithreading();
 
+  if (len == 0) {
+    return CV_HAL_ERROR_OK;
+  }
+
   return convert_error(kleidicv_thread_exp_f32(
       src, len * sizeof(float), dst, len * sizeof(float), len, 1, mt));
 }
