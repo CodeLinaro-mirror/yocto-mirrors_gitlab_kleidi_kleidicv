@@ -34,9 +34,12 @@ integration and extracting a single operation into a standalone library.
 For build, test, benchmark, and integration workflows, refer to the main
 KleidiCV documentation at <https://gitlab.arm.com/kleidi/kleidicv>.
 
-## Backend Selection {.section}
+## Backend Selection {.concept}
 
-### Single-threaded APIs {.subsection}
+KleidiCV selects a backend for each single-threaded call and for each work
+item in a multithreaded call.
+
+### Single-threaded APIs {.section}
 
 Most APIs are exposed in a default form, for example
 `kleidicv_resize_linear_u8(...)`. This form uses the default runtime dispatch
@@ -53,7 +56,7 @@ The default form can be made to use the SME-preferred dispatch path by setting
 `KLEIDICV_PREFER_SME_BACKEND=ON` before the library is loaded. This setting only
 affects APIs that provide an `_sme` variant.
 
-### Multithreaded APIs {.subsection}
+### Multithreaded APIs {.section}
 
 KleidiCV provides multithreaded APIs but does not create or assign worker
 threads. CPU placement is the responsibility of the application-provided

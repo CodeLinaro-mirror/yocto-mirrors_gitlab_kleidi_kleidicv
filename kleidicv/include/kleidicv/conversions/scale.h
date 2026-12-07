@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-#ifndef KLEIDICV_ARITHMETICS_SCALE_H
-#define KLEIDICV_ARITHMETICS_SCALE_H
+#ifndef KLEIDICV_CONVERSIONS_SCALE_H
+#define KLEIDICV_CONVERSIONS_SCALE_H
 
 #include <array>
 
@@ -59,4 +59,4 @@ kleidicv_error_t scale(const T *src, size_t src_stride, U *dst,
 
 }  // namespace kleidicv
 
-#endif  // KLEIDICV_ARITHMETICS_SCALE_H
+#endif  // KLEIDICV_CONVERSIONS_SCALE_H

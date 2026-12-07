@@ -27,7 +27,7 @@ ADB is included in [Android SDK Platform-Tools](https://developer.android.com/to
 For details of which OpenCV function are accelerated by KleidiCV see
 [KleidiCV's OpenCV documentation](opencv.md).
 
-### Get and patch OpenCV source
+### Get and patch OpenCV source {#get-and-patch-opencv-source}
 
 This version of KleidiCV is compatible with the following [OpenCV](https://opencv.org) releases:
 - 4.x releases from 4.10.0 to and including 4.14.0.

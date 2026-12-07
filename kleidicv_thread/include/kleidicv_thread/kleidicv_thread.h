@@ -53,10 +53,10 @@ extern "C" {
 /// @ref kleidicv_thread_parallel invocation. Each range must satisfy
 /// `0 <= begin < end <= task_count`.
 ///
-/// @param begin Index of the first task in the range, inclusive.
-/// @param end Index one past the last task in the range, exclusive.
-/// @param data Opaque pointer supplied by KleidiCV. The scheduler must pass it
-///             unchanged to this callback.
+/// @param[in] begin Index of the first task in the range, inclusive.
+/// @param[in] end Index one past the last task in the range, exclusive.
+/// @param[in] data Opaque pointer supplied by KleidiCV. The scheduler must pass
+///                 it unchanged to this callback.
 typedef kleidicv_error_t (*kleidicv_thread_callback)(size_t begin, size_t end,
                                                      void *data);
 
@@ -77,13 +77,11 @@ typedef kleidicv_error_t (*kleidicv_thread_callback)(size_t begin, size_t end,
 /// @p callback and @p callback_data are valid only for the duration of this
 /// function call and must not be retained after this function returns.
 ///
-/// @param callback Function to invoke for one or more task ranges.
-/// @param callback_data Opaque pointer to pass as the callback's @p data
-///                      argument.
-/// @param parallel_data Pointer from
-///                      @ref kleidicv_thread_multithreading::parallel_data, for
-///                      use by the implementation of this function.
-/// @param task_count Number of task indices requested by KleidiCV.
+/// @param[in] callback Function to invoke for one or more task ranges.
+/// @param[in] callback_data Opaque pointer to pass unchanged to @p callback.
+/// @param[in,out] parallel_data Optional caller-owned context that the
+///                              scheduler may read or update.
+/// @param[in] task_count Number of task indices requested by KleidiCV.
 typedef kleidicv_error_t (*kleidicv_thread_parallel)(
     kleidicv_thread_callback callback, void *callback_data, void *parallel_data,
     size_t task_count);
@@ -110,13 +108,13 @@ typedef struct {
                         kleidicv_thread_multithreading mt)
 
 /// @copydoc kleidicv_gray_to_rgb_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_gray_to_rgb_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_gray_to_rgba_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_gray_to_rgba_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_rgb_to_bgr_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgb_to_bgr_u8, uint8_t, uint8_t);
 /*
  * Doxygen 1.9.8 does not combine @copydoc with the additional mt parameter for
@@ -130,22 +128,23 @@ KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgb_to_bgr_u8, uint8_t, uint8_t);
 ///
 /// In-place operations supported.
 ///
-/// @param src Pointer to the source data. Must be non-null.
-/// @param src_stride Distance in bytes from the start of one row to the start
-///                   of the next row for the source data. Must not be less
-///                   than `3 * width`, except for single-row images.
-/// @param dst Pointer to the destination data. Must be non-null.
-/// @param dst_stride Distance in bytes from the start of one row to the start
-///                   of the next row for the destination data. Must not be less
-///                   than `3 * width`, except for single-row images.
-/// @param width Number of pixels in a row.
-/// @param height Number of rows in the data.
-/// @param mt Caller-provided threading backend.
+/// @param[in] src Pointer to the source data. Must be non-null.
+/// @param[in] src_stride Distance in bytes from the start of one row to the
+///                       start of the next row for the source data. Must not be
+///                       less than `3 * width`, except for single-row images.
+/// @param[out] dst Pointer to the destination data. Must be non-null.
+/// @param[in] dst_stride Distance in bytes from the start of one row to the
+///                       start of the next row for the destination data. Must
+///                       not be less than `3 * width`, except for single-row
+///                       images.
+/// @param[in] width Number of pixels in a row.
+/// @param[in] height Number of rows in the data.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_rgb_to_rgb_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, kleidicv_thread_multithreading mt);
 /// @copydoc kleidicv_rgba_to_bgra_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgba_to_bgra_u8, uint8_t, uint8_t);
 /// Copies a source RGBA image to destination buffer.
 /// All channels are 8-bit wide.
@@ -153,46 +152,47 @@ KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgba_to_bgra_u8, uint8_t, uint8_t);
 /// Width and height are the same for the source and for the destination.
 /// Number of pixels is limited to @ref KLEIDICV_MAX_IMAGE_PIXELS.
 ///
-/// @param src Pointer to the source data. Must be non-null.
-/// @param src_stride Distance in bytes from the start of one row to the start
-///                   of the next row for the source data. Must not be less
-///                   than `4 * width`, except for single-row images.
-/// @param dst Pointer to the destination data. Must be non-null.
-/// @param dst_stride Distance in bytes from the start of one row to the start
-///                   of the next row for the destination data. Must not be less
-///                   than `4 * width`, except for single-row images.
-/// @param width Number of pixels in a row.
-/// @param height Number of rows in the data.
-/// @param mt Caller-provided threading backend.
+/// @param[in] src Pointer to the source data. Must be non-null.
+/// @param[in] src_stride Distance in bytes from the start of one row to the
+///                       start of the next row for the source data. Must not be
+///                       less than `4 * width`, except for single-row images.
+/// @param[out] dst Pointer to the destination data. Must be non-null.
+/// @param[in] dst_stride Distance in bytes from the start of one row to the
+///                       start of the next row for the destination data. Must
+///                       not be less than `4 * width`, except for single-row
+///                       images.
+/// @param[in] width Number of pixels in a row.
+/// @param[in] height Number of rows in the data.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_rgba_to_rgba_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, kleidicv_thread_multithreading mt);
 /// @copydoc kleidicv_rgb_to_bgra_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgb_to_bgra_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_rgb_to_rgba_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgb_to_rgba_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_rgba_to_bgr_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgba_to_bgr_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_rgba_to_rgb_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_rgba_to_rgb_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_exp_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_exp_f32, float, float);
 /// @copydoc kleidicv_f32_to_s8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_f32_to_s8, float, int8_t);
 /// @copydoc kleidicv_f32_to_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_f32_to_u8, float, uint8_t);
 /// @copydoc kleidicv_s8_to_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_s8_to_f32, int8_t, float);
 /// @copydoc kleidicv_u8_to_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_u8_to_f32, uint8_t, float);
 
 #define KLEIDICV_THREAD_INRANGE_OP(name, src_type, dst_type)                   \
@@ -202,21 +202,21 @@ KLEIDICV_THREAD_UNARY_OP(kleidicv_thread_u8_to_f32, uint8_t, float);
                         kleidicv_thread_multithreading mt)
 
 /// @copydoc kleidicv_in_range_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_INRANGE_OP(kleidicv_thread_in_range_u8, uint8_t, uint8_t);
 /// @copydoc kleidicv_in_range_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_INRANGE_OP(kleidicv_thread_in_range_f32, float, uint8_t);
 
 /// @copydoc kleidicv_yuv_to_rgb_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_yuv_to_rgb_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, kleidicv_color_conversion_t color_format,
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_yuv_semiplanar_to_rgb_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_yuv_semiplanar_to_rgb_u8(
     const uint8_t *src_y, size_t src_y_stride, const uint8_t *src_uv,
     size_t src_uv_stride, uint8_t *dst, size_t dst_stride, size_t width,
@@ -224,7 +224,7 @@ kleidicv_error_t kleidicv_thread_yuv_semiplanar_to_rgb_u8(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_rgb_to_yuv_semiplanar_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_rgb_to_yuv_semiplanar_u8(
     const uint8_t *src, size_t src_stride, uint8_t *y_dst, size_t y_stride,
     uint8_t *uv_dst, size_t uv_stride, size_t width, size_t height,
@@ -232,14 +232,14 @@ kleidicv_error_t kleidicv_thread_rgb_to_yuv_semiplanar_u8(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_rgb_to_yuv_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_rgb_to_yuv_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, kleidicv_color_conversion_t color_format,
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_u8(const uint8_t *src,
                                             size_t src_stride, size_t width,
                                             size_t height, uint8_t *min_value,
@@ -247,7 +247,7 @@ kleidicv_error_t kleidicv_thread_min_max_u8(const uint8_t *src,
                                             kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_s8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_s8(const int8_t *src,
                                             size_t src_stride, size_t width,
                                             size_t height, int8_t *min_value,
@@ -255,7 +255,7 @@ kleidicv_error_t kleidicv_thread_min_max_s8(const int8_t *src,
                                             kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_u16(const uint16_t *src,
                                              size_t src_stride, size_t width,
                                              size_t height, uint16_t *min_value,
@@ -263,7 +263,7 @@ kleidicv_error_t kleidicv_thread_min_max_u16(const uint16_t *src,
                                              kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_s16(const int16_t *src,
                                              size_t src_stride, size_t width,
                                              size_t height, int16_t *min_value,
@@ -271,7 +271,7 @@ kleidicv_error_t kleidicv_thread_min_max_s16(const int16_t *src,
                                              kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_s32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_s32(const int32_t *src,
                                              size_t src_stride, size_t width,
                                              size_t height, int32_t *min_value,
@@ -279,7 +279,7 @@ kleidicv_error_t kleidicv_thread_min_max_s32(const int32_t *src,
                                              kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_f32(const float *src,
                                              size_t src_stride, size_t width,
                                              size_t height, float *min_value,
@@ -287,20 +287,20 @@ kleidicv_error_t kleidicv_thread_min_max_f32(const float *src,
                                              kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_min_max_loc_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_min_max_loc_u8(
     const uint8_t *src, size_t src_stride, size_t width, size_t height,
     size_t *min_offset, size_t *max_offset, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_threshold_binary_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_threshold_binary_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, uint8_t threshold, uint8_t value,
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_scale_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_scale_u8(const uint8_t *src, size_t src_stride,
                                           uint8_t *dst, size_t dst_stride,
                                           size_t width, size_t height,
@@ -308,7 +308,7 @@ kleidicv_error_t kleidicv_thread_scale_u8(const uint8_t *src, size_t src_stride,
                                           kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_scale_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_scale_f32(const float *src, size_t src_stride,
                                            float *dst, size_t dst_stride,
                                            size_t width, size_t height,
@@ -316,7 +316,7 @@ kleidicv_error_t kleidicv_thread_scale_f32(const float *src, size_t src_stride,
                                            kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_scale_u8_f16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_scale_u8_f16(
     const uint8_t *src, size_t src_stride, float16_t *dst, size_t dst_stride,
     size_t width, size_t height, double scale, double shift,
@@ -335,107 +335,107 @@ kleidicv_error_t kleidicv_thread_scale_u8_f16(
                         scaletype scale, kleidicv_thread_multithreading mt)
 
 /// @copydoc kleidicv_saturating_add_s8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_s8, int8_t);
 /// @copydoc kleidicv_saturating_add_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_u8, uint8_t);
 /// @copydoc kleidicv_saturating_add_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_s16, int16_t);
 /// @copydoc kleidicv_saturating_add_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_u16, uint16_t);
 /// @copydoc kleidicv_saturating_add_s32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_s32, int32_t);
 /// @copydoc kleidicv_saturating_add_u32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_u32, uint32_t);
 /// @copydoc kleidicv_saturating_add_s64
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_s64, int64_t);
 /// @copydoc kleidicv_saturating_add_u64
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_add_u64, uint64_t);
 /// @copydoc kleidicv_saturating_sub_s8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_s8, int8_t);
 /// @copydoc kleidicv_saturating_sub_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_u8, uint8_t);
 /// @copydoc kleidicv_saturating_sub_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_s16, int16_t);
 /// @copydoc kleidicv_saturating_sub_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_u16, uint16_t);
 /// @copydoc kleidicv_saturating_sub_s32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_s32, int32_t);
 /// @copydoc kleidicv_saturating_sub_u32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_u32, uint32_t);
 /// @copydoc kleidicv_saturating_sub_s64
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_s64, int64_t);
 /// @copydoc kleidicv_saturating_sub_u64
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_sub_u64, uint64_t);
 /// @copydoc kleidicv_saturating_absdiff_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_absdiff_u8, uint8_t);
 /// @copydoc kleidicv_saturating_absdiff_s8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_absdiff_s8, int8_t);
 /// @copydoc kleidicv_saturating_absdiff_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_absdiff_u16, uint16_t);
 /// @copydoc kleidicv_saturating_absdiff_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_absdiff_s16, int16_t);
 /// @copydoc kleidicv_saturating_absdiff_s32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_saturating_absdiff_s32, int32_t);
 /// @copydoc kleidicv_saturating_multiply_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP_SCALE(kleidicv_thread_saturating_multiply_u8, uint8_t,
                                 double);
 /// @copydoc kleidicv_saturating_multiply_s8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP_SCALE(kleidicv_thread_saturating_multiply_s8, int8_t,
                                 double);
 /// @copydoc kleidicv_saturating_multiply_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP_SCALE(kleidicv_thread_saturating_multiply_u16,
                                 uint16_t, double);
 /// @copydoc kleidicv_saturating_multiply_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP_SCALE(kleidicv_thread_saturating_multiply_s16,
                                 int16_t, double);
 /// @copydoc kleidicv_saturating_multiply_s32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP_SCALE(kleidicv_thread_saturating_multiply_s32,
                                 int32_t, double);
 /// @copydoc kleidicv_bitwise_and
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_bitwise_and, uint8_t);
 /// @copydoc kleidicv_compare_equal_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_compare_equal_u8, uint8_t);
 /// @copydoc kleidicv_compare_greater_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 KLEIDICV_THREAD_BINARY_OP(kleidicv_thread_compare_greater_u8, uint8_t);
 
 /// @copydoc kleidicv_saturating_add_abs_with_threshold_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_saturating_add_abs_with_threshold_s16(
     const int16_t *src_a, size_t src_a_stride, const int16_t *src_b,
     size_t src_b_stride, int16_t *dst, size_t dst_stride, size_t width,
     size_t height, int16_t threshold, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_transpose
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_transpose(const void *src, size_t src_stride,
                                            void *dst, size_t dst_stride,
                                            size_t src_width, size_t src_height,
@@ -443,7 +443,7 @@ kleidicv_error_t kleidicv_thread_transpose(const void *src, size_t src_stride,
                                            kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_flip
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_flip(const void *src, size_t src_stride,
                                       size_t width, size_t height, void *dst,
                                       size_t dst_stride,
@@ -452,7 +452,7 @@ kleidicv_error_t kleidicv_thread_flip(const void *src, size_t src_stride,
                                       kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_rotate
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_rotate(const void *src, size_t src_stride,
                                         size_t width, size_t height, void *dst,
                                         size_t dst_stride,
@@ -461,7 +461,7 @@ kleidicv_error_t kleidicv_thread_rotate(const void *src, size_t src_stride,
                                         kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_add_padding_by_copy
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_add_padding_by_copy(
     const void *src, size_t src_stride, void *dst, size_t dst_stride,
     size_t src_width, size_t src_height, size_t top_padding,
@@ -470,7 +470,7 @@ kleidicv_error_t kleidicv_thread_add_padding_by_copy(
     const void *border_value, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_gaussian_blur_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_gaussian_blur_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, size_t kernel_width,
@@ -478,7 +478,7 @@ kleidicv_error_t kleidicv_thread_gaussian_blur_u8(
     kleidicv_border_type_t border_type, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_separable_filter_2d_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_separable_filter_2d_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, const uint8_t *kernel_x,
@@ -486,7 +486,7 @@ kleidicv_error_t kleidicv_thread_separable_filter_2d_u8(
     kleidicv_border_type_t border_type, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_separable_filter_2d_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_separable_filter_2d_u16(
     const uint16_t *src, size_t src_stride, uint16_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, const uint16_t *kernel_x,
@@ -494,20 +494,31 @@ kleidicv_error_t kleidicv_thread_separable_filter_2d_u16(
     kleidicv_border_type_t border_type, kleidicv_thread_multithreading mt);
 
 /// Threaded variant of blur and downsample for `uint8_t` images.
+///
+/// @param[in] src Source image.
+/// @param[in] src_stride Distance in bytes between successive source rows.
+/// @param[in] src_width Source width in pixels, at least four.
+/// @param[in] src_height Source height in pixels, at least four.
+/// @param[out] dst Destination image of size `(src_width + 1) / 2` by
+///                 `(src_height + 1) / 2` pixels.
+/// @param[in] dst_stride Distance in bytes between successive destination rows.
+/// @param[in] channels Number of channels per pixel.
+/// @param[in] border_type Border handling mode.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_blur_and_downsample_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint8_t *dst, size_t dst_stride, size_t channels,
     kleidicv_border_type_t border_type, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_sobel_3x3_horizontal_s16_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_sobel_3x3_horizontal_s16_u8(
     const uint8_t *src, size_t src_stride, int16_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels,
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_median_blur_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_median_blur_u8(
     const uint8_t *src, size_t src_stride, uint8_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, size_t kernel_width,
@@ -515,7 +526,7 @@ kleidicv_error_t kleidicv_thread_median_blur_u8(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_median_blur_s16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_median_blur_s16(
     const int16_t *src, size_t src_stride, int16_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, size_t kernel_width,
@@ -523,7 +534,7 @@ kleidicv_error_t kleidicv_thread_median_blur_s16(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_median_blur_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_median_blur_u16(
     const uint16_t *src, size_t src_stride, uint16_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, size_t kernel_width,
@@ -531,7 +542,7 @@ kleidicv_error_t kleidicv_thread_median_blur_u16(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_median_blur_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_median_blur_f32(
     const float *src, size_t src_stride, float *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels, size_t kernel_width,
@@ -539,7 +550,7 @@ kleidicv_error_t kleidicv_thread_median_blur_f32(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_sobel_3x3_vertical_s16_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_sobel_3x3_vertical_s16_u8(
     const uint8_t *src, size_t src_stride, int16_t *dst, size_t dst_stride,
     size_t width, size_t height, size_t channels,
@@ -547,27 +558,38 @@ kleidicv_error_t kleidicv_thread_sobel_3x3_vertical_s16_u8(
 
 /// Threaded variant of interleaved Scharr filtering from `uint8_t` input to
 /// `int16_t` output.
+///
+/// @param[in] src Source image.
+/// @param[in] src_stride Distance in bytes between successive source rows.
+/// @param[in] src_width Source width in pixels, at least three.
+/// @param[in] src_height Source height in pixels, at least three.
+/// @param[in] src_channels Number of channels per source pixel.
+/// @param[out] dst Interleaved horizontal and vertical derivatives for each
+///                 source channel. The output image is `src_width - 2` pixels
+///                 wide and `src_height - 2` pixels high.
+/// @param[in] dst_stride Distance in bytes between successive destination rows.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_scharr_interleaved_s16_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     size_t src_channels, int16_t *dst, size_t dst_stride,
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_resize_linear_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_resize_linear_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint8_t *dst, size_t dst_stride, size_t dst_width, size_t dst_height,
     size_t channels, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_resize_linear_f32
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_resize_linear_f32(
     const float *src, size_t src_stride, size_t src_width, size_t src_height,
     float *dst, size_t dst_stride, size_t dst_width, size_t dst_height,
     size_t channels, kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_remap_s16_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_remap_s16_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint8_t *dst, size_t dst_stride, size_t dst_width, size_t dst_height,
@@ -576,7 +598,7 @@ kleidicv_error_t kleidicv_thread_remap_s16_u8(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_remap_s16_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_remap_s16_u16(
     const uint16_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint16_t *dst, size_t dst_stride, size_t dst_width, size_t dst_height,
@@ -613,7 +635,7 @@ kleidicv_error_t kleidicv_thread_remap_s16point5_u16(
 #endif  // DOXYGEN
 
 /// @copydoc kleidicv_remap_f32_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_remap_f32_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint8_t *dst, size_t dst_stride, size_t dst_width, size_t dst_height,
@@ -623,7 +645,7 @@ kleidicv_error_t kleidicv_thread_remap_f32_u8(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_remap_f32_u16
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_remap_f32_u16(
     const uint16_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint16_t *dst, size_t dst_stride, size_t dst_width, size_t dst_height,
@@ -633,7 +655,7 @@ kleidicv_error_t kleidicv_thread_remap_f32_u16(
     kleidicv_thread_multithreading mt);
 
 /// @copydoc kleidicv_warp_perspective_u8
-/// @param mt Caller-provided threading backend.
+/// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_warp_perspective_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     uint8_t *dst, size_t dst_stride, size_t dst_width, size_t dst_height,

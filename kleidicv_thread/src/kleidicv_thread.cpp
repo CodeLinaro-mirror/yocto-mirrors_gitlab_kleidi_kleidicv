@@ -13,8 +13,8 @@
 
 #include "heap_array.h"
 #include "kleidicv/analysis/min_max.h"
-#include "kleidicv/arithmetics/scale.h"
 #include "kleidicv/conversions/rgb_to_yuv.h"
+#include "kleidicv/conversions/scale.h"
 #include "kleidicv/conversions/yuv_to_rgb.h"
 #include "kleidicv/ctypes.h"
 #include "kleidicv/filters/blur_and_downsample.h"

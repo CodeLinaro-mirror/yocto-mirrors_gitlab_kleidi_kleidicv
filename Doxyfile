@@ -9,7 +9,9 @@ HIDE_UNDOC_CLASSES     = YES
 SHOW_INCLUDE_FILES     = NO
 QUIET                  = YES
 WARN_AS_ERROR          = FAIL_ON_WARNINGS
-INPUT                  = kleidicv adapters/opencv/kleidicv_hal.h kleidicv_thread/include doc/functionality.md doc/threading.md
+INPUT                  = kleidicv adapters/opencv/kleidicv_hal.h kleidicv_thread/include \
+                         doc/functionality.md doc/threading.md doc/opencv.md \
+                         doc/build.md doc/platform-support.md
 RECURSIVE              = YES
 EXCLUDE                = build
 VERBATIM_HEADERS       = NO

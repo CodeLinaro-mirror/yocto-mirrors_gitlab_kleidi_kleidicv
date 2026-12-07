@@ -5,8 +5,10 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 # Supported types of implemented functions
-Note: functions listed here are not necessarily exposed to adapter API layer.
-See `doc/opencv.md` for details of the functionality available in OpenCV.
+
+Note: functions listed here are not necessarily exposed to the OpenCV HAL.
+See [OpenCV hardware acceleration layer](opencv.md) for details of the
+functionality available in OpenCV.
 
 ## Analysis
 
@@ -39,23 +41,18 @@ Arithmetic and element-wise operations.
 
 Numeric and comparison operations.
 
-|                              | s8  | u8  | s16 | u16 | s32 | u32 | s64 | u64 | f32 | f64 | u8->f16 |
-|------------------------------|-----|-----|-----|-----|-----|-----|-----|-----|-----|-----|---------|
-| Exp                          |     |     |     |     |     |     |     |     |  x  |     |         |
-| Saturating Add               |  x  |  x  |  x  |  x  |  x  |  x  |  x  |  x  |     |     |         |
-| Saturating Sub               |  x  |  x  |  x  |  x  |  x  |  x  |  x  |  x  |     |     |         |
-| Saturating Absdiff           |  x  |  x  |  x  |  x  |  x  |     |     |     |     |     |         |
-| Saturating Multiply          |  x  |  x  |  x  |  x  |  x  |     |     |     |     |     |         |
-| Threshold binary             |     |  x  |     |     |     |     |     |     |     |     |         |
-| SaturatingAddAbsWithThreshold|     |     |  x  |     |     |     |     |     |     |     |         |
-| Scale                        |     |  x  |     |     |     |     |     |     |  x  |     |    x    |
-| CompareEqual                 |     |  x  |     |     |     |     |     |     |     |     |         |
-| CompareGreater               |     |  x  |     |     |     |     |     |     |     |     |         |
-| InRange                      |     |  x  |     |     |     |     |     |     |  x  |     |         |
-
-Note: Scale u8->f16 using SVE/SME is significantly faster when `alpha` and
-`beta` are exact `float16_t` values. This can be forced by explicit casting:
-`static_cast<float16_t>(0.3)`.
+|                              | s8  | u8  | s16 | u16 | s32 | u32 | s64 | u64 | f32 |
+|------------------------------|-----|-----|-----|-----|-----|-----|-----|-----|-----|
+| Exp                          |     |     |     |     |     |     |     |     |  x  |
+| Saturating Add               |  x  |  x  |  x  |  x  |  x  |  x  |  x  |  x  |     |
+| Saturating Sub               |  x  |  x  |  x  |  x  |  x  |  x  |  x  |  x  |     |
+| Saturating Absdiff           |  x  |  x  |  x  |  x  |  x  |     |     |     |     |
+| Saturating Multiply          |  x  |  x  |  x  |  x  |  x  |     |     |     |     |
+| Threshold binary             |     |  x  |     |     |     |     |     |     |     |
+| SaturatingAddAbsWithThreshold|     |     |  x  |     |     |     |     |     |     |
+| CompareEqual                 |     |  x  |     |     |     |     |     |     |     |
+| CompareGreater               |     |  x  |     |     |     |     |     |     |     |
+| InRange                      |     |  x  |     |     |     |     |     |     |  x  |
 
 ### Bitwise operations
 
@@ -110,11 +107,16 @@ Color conversion operations.
 
 Data type conversion operations.
 
-|            | u8  | s8  | f32 |
-|------------|-----|-----|-----|
-| To float32 |  x  |  x  |     |
-| To uint8   |     |     |  x  |
-| To int8    |     |     |  x  |
+|            | u8  | s8  | f32 | u8->f16 |
+|------------|-----|-----|-----|---------|
+| To float32 |  x  |  x  |     |         |
+| To uint8   |     |     |  x  |         |
+| To int8    |     |     |  x  |         |
+| Scale      |  x  |     |  x  |    x    |
+
+On SVE/SME, scaling from `u8` to `f16` is significantly faster when `alpha`
+and `beta` are exactly representable as `float16_t`. An explicit cast such as
+`static_cast<float16_t>(0.3)` gives a representable value.
 
 ### Channel packing and unpacking
 

@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <limits>
 
-#include "kleidicv/arithmetics/scale.h"
+#include "kleidicv/conversions/scale.h"
 #include "kleidicv/neon.h"
 #include "kleidicv/operation_validation.h"
 #include "kleidicv/traits.h"

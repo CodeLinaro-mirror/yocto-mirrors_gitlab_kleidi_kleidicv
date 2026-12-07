@@ -11,7 +11,7 @@
 #include "framework/array.h"
 #include "framework/generator.h"
 #include "framework/operation.h"
-#include "kleidicv/arithmetics/scale.h"
+#include "kleidicv/conversions/scale.h"
 #include "kleidicv/kleidicv.h"
 #include "test_config.h"
 
