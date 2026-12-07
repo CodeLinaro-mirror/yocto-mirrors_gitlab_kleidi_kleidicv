@@ -51,7 +51,7 @@ In case of integrating with a 5.x release use the `adapters/opencv/opencv-5.1.pa
 
 (It can happen that the current patch file is empty. In that case the patch command outputs a warning, but it is not an issue.)
 
-### Build
+### Build {#build}
 
 OpenCV can be built with KleidiCV enabled via the following CMake variables:
 - `WITH_KLEIDICV` - set this to `ON` to enable KleidiCV.
@@ -72,6 +72,10 @@ cmake --build build-opencv-android --parallel
 (`BUILD_ANDROID_PROJECTS=OFF` is specified just to simplify these build instructions.
 See the OpenCV project's documentation to learn the requirements for enabling the option.)
 
+OpenCV 4.14.0 sets `KLEIDICV_ENABLE_SME2` to `OFF` before loading KleidiCV.
+With an NDK that supports SME2, add `-DKLEIDICV_ENABLE_SME2=ON` to the OpenCV
+configure command. [OpenCV 4.14.0 HAL configuration](https://github.com/opencv/opencv/blob/4.14.0/hal/kleidicv/CMakeLists.txt#L3-L6)
+
 ## Build KleidiCV standalone for Android
 
 From the top-level `kleidicv` directory run:
@@ -81,6 +85,8 @@ cmake -S . -B build-kleidicv-android \
 -DCMAKE_TOOLCHAIN_FILE=/path/to/android-ndk/build/cmake/android.toolchain.cmake
 cmake --build build-kleidicv-android --parallel
 ```
+
+For backend defaults and overrides, see [KleidiCV Build Options](#kleidicv-build-options).
 
 # Building OpenCV & KleidiCV as an AAR package
 
@@ -143,6 +149,10 @@ build on.
     ABI("3", "arm64-v8a", None, 21, cmake_vars=dict(KLEIDICV_SOURCE_PATH='</full/path/of/KleidiCV>')),
    ]
    ```
+
+   To pass the SME2 option through the AAR configuration, add
+   `KLEIDICV_ENABLE_SME2='ON'` to the ABI's `cmake_vars` dictionary.
+   [OpenCV Android build options](#build)
 
    The content is based on `opencv/platforms/android/ndk-18-api-level-21.config.py`
    from OpenCV 4.14 and some description of this configuration file format can
@@ -222,14 +232,19 @@ cmake -S /path/to/kleidicv -B build-kleidicv-linux
 cmake --build build-kleidicv-linux --parallel
 ```
 
-# KleidiCV Build Options
+# KleidiCV Build Options {#kleidicv-build-options}
 
 In addition to the standard CMake settings, KleidiCV behaviour can be
 modified at build time via the following CMake options:
 - `KLEIDICV_BENCHMARK` - Enable building KleidiCV benchmarks. The benchmarks use Google Benchmark which will be downloaded automatically. Off by default.
-- `KLEIDICV_ENABLE_SME` - Enable Scalable Matrix Extension and Streaming Scalable Vector Extension code paths. Off by default while the [ACLE SME specification is in beta](https://github.com/ARM-software/acle/blob/main/main/acle.md#sme-language-extensions-and-intrinsics).
-- `KLEIDICV_ENABLE_SME2` - Enable Scalable Matrix Extension 2 and Streaming Scalable Vector Extension code paths. Off by default while the [ACLE SME specification is in beta](https://github.com/ARM-software/acle/blob/main/main/acle.md#sme-language-extensions-and-intrinsics).
+- `KLEIDICV_ENABLE_SME` - Enable Scalable Matrix Extension and Streaming Scalable Vector Extension code paths.
+  If unset, CMake uses the value of `KLEIDICV_ENABLE_SME2` as its default.
+- `KLEIDICV_ENABLE_SME2` - Enable Scalable Matrix Extension 2 and Streaming Scalable Vector Extension code paths.
+  Defaults to `ON` when CMake detects Android NDK r29 or later and to `OFF` otherwise.
   - `KLEIDICV_LIMIT_SME2_TO_SELECTED_ALGORITHMS` - Limit Scalable Matrix Extension 2 code paths to cases where it is expected to provide a benefit over SME code paths. On by default. Has no effect if `KLEIDICV_ENABLE_SME2` is off.
-  - If enabled, enables `KLEIDICV_ENABLE_SME` as well.
 - `KLEIDICV_ENABLE_SVE2` - Enable Scalable Vector Extension 2 code paths. This is on by default for some popular compilers known to support SVE2 but otherwise off by default.
   - `KLEIDICV_LIMIT_SVE2_TO_SELECTED_ALGORITHMS` - Limit Scalable Vector Extension 2 code paths to cases where it is expected to provide a benefit over the Neon code path. On by default. Has no effect if `KLEIDICV_ENABLE_SVE2` is off.
+
+CMake caches the two options separately. For an SME2-only build, configure with
+`-DKLEIDICV_ENABLE_SME2=ON -DKLEIDICV_ENABLE_SME=OFF`. To disable both backends,
+set both options to `OFF`. Use a fresh build directory to pick up new defaults.

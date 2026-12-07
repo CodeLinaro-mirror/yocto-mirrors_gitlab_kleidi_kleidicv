@@ -60,7 +60,8 @@ affects APIs that provide an `_sme` variant.
 
 KleidiCV provides multithreaded APIs but does not create or assign worker
 threads. CPU placement is the responsibility of the application-provided
-scheduler. See [Threading](threading.md) for details.
+scheduler. For scheduler requirements and guidance on
+`KLEIDICV_PREFER_SME_BACKEND`, see [Threading](threading.md).
 
 On Linux and Android, selected `kleidicv_thread_*` APIs automatically use SME
 or SME2 implementations when an SME backend is enabled at build time and
@@ -83,8 +84,3 @@ such migrations to occur.
 
 Selection is performed separately for each work item, so a multithreaded
 operation may use SME or SME2 and non-SME implementations concurrently.
-
-The `KLEIDICV_PREFER_SME_BACKEND` environment variable should not be used with
-multithreaded APIs. These APIs select SME automatically and apply the required
-topology-aware concurrency limits. Enabling the variable may cause non-SME
-fallback paths to select SME without those limits.

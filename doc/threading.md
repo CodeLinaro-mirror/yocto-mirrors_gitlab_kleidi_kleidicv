@@ -15,6 +15,11 @@ To use these functions:
 - link with `kleidicv_thread` and `kleidicv`;
 - provide a `kleidicv_thread_multithreading` value for each threaded call.
 
+Leave `KLEIDICV_PREFER_SME_BACKEND` unset when using threaded APIs.
+Supported operations automatically use SME or SME2 when a slot is
+free in the worker's SME domain. If the variable is `ON` when KleidiCV loads,
+the CPU fallback can select SME or SME2 even when all slots are busy.
+
 ## Execution model {.section}
 
 KleidiCV does not create worker threads, own a global thread pool, or choose the

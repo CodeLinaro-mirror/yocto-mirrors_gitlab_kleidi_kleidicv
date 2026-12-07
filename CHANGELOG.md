@@ -19,6 +19,8 @@ This changelog aims to follow the guiding principles of
 - Support for OpenCV 5.1.
 
 ### Changed
+- KleidiCV now enables SME2 by default when first configured for Android with
+  NDK r29 or later. Set `-DKLEIDICV_ENABLE_SME2=OFF` to disable SME2.
 - Image operations now reject zero source or destination dimensions and explicit
   channel counts outside `[1, KLEIDICV_MAXIMUM_CHANNEL_COUNT]` with
   `KLEIDICV_ERROR_RANGE` for otherwise valid calls.

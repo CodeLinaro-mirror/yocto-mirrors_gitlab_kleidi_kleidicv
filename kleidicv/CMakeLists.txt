@@ -28,11 +28,23 @@ endif()
 
 option(KLEIDICV_ENABLE_SVE2 "Enable SVE2 code paths" ${KLEIDICV_ENABLE_SVE2_DEFAULT})
 
-# KleidiCV's SME support is known to be compatible with Clang 19.1 but
-# it is disabled by default while the ACLE SME specification is in beta.
-# https://github.com/ARM-software/acle/blob/main/main/acle.md#sme-language-extensions-and-intrinsics
-# If SME2 is enabled than SME is also enabled by default.
-option(KLEIDICV_ENABLE_SME2 "Enable SME2 code paths" OFF)
+set(KLEIDICV_ENABLE_SME2_DEFAULT OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+  # Step 1. Read the Android NDK revision from the toolchain or from CMake 3.20+.
+  if(ANDROID_NDK_MAJOR)
+    set(KLEIDICV_NDK_VERSION "${ANDROID_NDK_MAJOR}")
+  else()
+    set(KLEIDICV_NDK_VERSION "${CMAKE_ANDROID_NDK_VERSION}")
+  endif()
+
+  # Step 2. Check whether the NDK is r29 or newer.
+  if(KLEIDICV_NDK_VERSION VERSION_GREATER_EQUAL 29)
+    # Step 3. Enable SME2 by default for this build.
+    set(KLEIDICV_ENABLE_SME2_DEFAULT ON)
+  endif()
+endif()
+
+option(KLEIDICV_ENABLE_SME2 "Enable SME2 code paths" ${KLEIDICV_ENABLE_SME2_DEFAULT})
 if(KLEIDICV_ENABLE_SME2)
   option(KLEIDICV_ENABLE_SME "Enable SME code paths" ON)
 else()
