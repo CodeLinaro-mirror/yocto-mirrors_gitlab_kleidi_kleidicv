@@ -972,16 +972,12 @@ TEST_P(Thread, scharr_interleaved_s16_u8) {
   unsigned src_width = 0, src_height = 0, thread_count = 0;
   std::tie(src_width, src_height, thread_count) = GetParam();
 
-  // Minimal width and height is 3
-  src_width += 2;
-  src_height += 2;
-
   for (size_t src_channels : {size_t{1}, size_t{2}, size_t{3}, size_t{4}}) {
     test::Array2D<uint8_t> src(size_t{src_width} * src_channels, src_height);
-    test::Array2D<int16_t> dst_single(size_t{src_width - 2} * src_channels * 2,
-                                      size_t{src_height - 2});
-    test::Array2D<int16_t> dst_multi(size_t{src_width - 2} * src_channels * 2,
-                                     size_t{src_height - 2});
+    test::Array2D<int16_t> dst_single(size_t{src_width} * src_channels * 2,
+                                      src_height);
+    test::Array2D<int16_t> dst_multi(size_t{src_width} * src_channels * 2,
+                                     src_height);
 
     test::PseudoRandomNumberGenerator<uint8_t> generator;
     src.fill(generator);

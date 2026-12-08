@@ -307,8 +307,6 @@ class OpticalFlowLKPyramid final {
                           ScharrFn scharr_fn) {
     auto build_scharr_for_level = [&](size_t level_index) -> kleidicv_error_t {
       const auto& entry = levels_[level_index];
-      const size_t bordered_width = entry.width + 2;
-      const size_t bordered_height = entry.height + 2;
 
       // Zero bordered Scharr storage so derivative border is constant.
       const size_t scharr_height_with_border =
@@ -323,11 +321,9 @@ class OpticalFlowLKPyramid final {
                           border_width_ * channels_ * 2 * sizeof(int16_t);
       std::memset(scharr_base, 0, scharr_bytes);
 
-      const auto* bordered_src =
-          entry.image_data - entry.image_stride - channels_;
       // GCOVR_EXCL_START
       if (kleidicv_error_t err = scharr_fn(
-              bordered_src, entry.image_stride, bordered_width, bordered_height,
+              entry.image_data, entry.image_stride, entry.width, entry.height,
               channels_, entry.scharr_data, entry.scharr_stride)) {
         return err;
       }

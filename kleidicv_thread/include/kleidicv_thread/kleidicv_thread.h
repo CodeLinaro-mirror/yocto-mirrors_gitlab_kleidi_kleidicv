@@ -556,23 +556,16 @@ kleidicv_error_t kleidicv_thread_sobel_3x3_vertical_s16_u8(
     size_t width, size_t height, size_t channels,
     kleidicv_thread_multithreading mt);
 
-/// Threaded variant of interleaved Scharr filtering from `uint8_t` input to
-/// `int16_t` output.
+#ifndef DOXYGEN
+/// Internal - not part of the public API and its direct use is not supported.
 ///
-/// @param[in] src Source image.
-/// @param[in] src_stride Distance in bytes between successive source rows.
-/// @param[in] src_width Source width in pixels, at least three.
-/// @param[in] src_height Source height in pixels, at least three.
-/// @param[in] src_channels Number of channels per source pixel.
-/// @param[out] dst Interleaved horizontal and vertical derivatives for each
-///                 source channel. The output image is `src_width - 2` pixels
-///                 wide and `src_height - 2` pixels high.
-/// @param[in] dst_stride Distance in bytes between successive destination rows.
+/// @copydoc kleidicv_scharr_interleaved_s16_u8
 /// @param[in] mt Caller-provided threading backend.
 kleidicv_error_t kleidicv_thread_scharr_interleaved_s16_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,
     size_t src_channels, int16_t *dst, size_t dst_stride,
     kleidicv_thread_multithreading mt);
+#endif  // DOXYGEN
 
 /// @copydoc kleidicv_resize_linear_u8
 /// @param[in] mt Caller-provided threading backend.

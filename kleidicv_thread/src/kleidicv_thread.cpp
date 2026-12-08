@@ -1206,8 +1206,7 @@ kleidicv_error_t kleidicv_thread_scharr_interleaved_s16_u8(
         y_begin, y_end);
   };
 
-  // height is decremented by 2 as the result has less rows.
-  return parallel_batches(callback, mt, src_height - 2);
+  return parallel_batches(callback, mt, src_height);
 }
 
 inline kleidicv_error_t kleidicv_thread_resize_linear_fixed_scale_u8(

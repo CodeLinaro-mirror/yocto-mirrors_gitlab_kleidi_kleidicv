@@ -50,7 +50,7 @@ struct StandaloneLucasKanadeAlgTestParams {
   }
 };
 
-// Like kleidicv_scharr_interleaved_s16_u8 but handles edge pixels
+// Scalar Scharr with reflected edge pixels.
 static void scharr_xy(const uint8_t *src, size_t src_stride, int16_t *dst,
                       size_t dst_stride, size_t width, size_t height) {
   for (size_t y = 0; y < height; y++) {

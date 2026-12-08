@@ -1008,12 +1008,10 @@ TEST(SmeApi, GradientParity) {
   constexpr size_t kScharrChannels = 2;
   test::Array2D<uint8_t> scharr_src{kScharrWidth * kScharrChannels,
                                     kScharrHeight, 3};
-  // I case of kleidicv_scharr_interleaved_s16_u8 the result's width and height
-  // are smaller than the input.
-  test::Array2D<int16_t> scharr_cpu{(kScharrWidth - 2) * kScharrChannels * 2,
-                                    kScharrHeight - 2, 1};
-  test::Array2D<int16_t> scharr_sme{(kScharrWidth - 2) * kScharrChannels * 2,
-                                    kScharrHeight - 2, 1};
+  test::Array2D<int16_t> scharr_cpu{kScharrWidth * kScharrChannels * 2,
+                                    kScharrHeight, 1};
+  test::Array2D<int16_t> scharr_sme{kScharrWidth * kScharrChannels * 2,
+                                    kScharrHeight, 1};
   fill_array(scharr_src);
   EXPECT_EQ(KLEIDICV_OK, kleidicv_scharr_interleaved_s16_u8(
                              scharr_src.data(), scharr_src.stride(),

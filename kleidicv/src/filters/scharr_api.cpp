@@ -28,9 +28,8 @@ kleidicv_error_t scharr_interleaved_s16_u8(const uint8_t *src,
     return err;
   }
 
-  // height is decremented by 2 as the result has less rows.
   return StripeFunction(src, src_stride, src_width, src_height, src_channels,
-                        dst, dst_stride, 0, src_height - 2);
+                        dst, dst_stride, 0, src_height);
 }
 
 }  // namespace kleidicv

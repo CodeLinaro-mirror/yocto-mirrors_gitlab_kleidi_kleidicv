@@ -32,7 +32,7 @@ class ScharrInterleavedTest {
 
   void test() {
     // Use the default array layouts for testing.
-    for (auto layout : test::default_array_layouts(3, 3)) {
+    for (auto layout : test::default_array_layouts(1, 1)) {
       test(layout);
     }
   }
@@ -65,12 +65,8 @@ class ScharrInterleavedTest {
     test::PseudoRandomNumberGenerator<InputType> element_generator;
     input_.fill(element_generator);
 
-    // Output has less rows and columns as borders are not handled in the same
-    // way as in case of most of the other filter operations.
-    size_t src_width = layout.width / layout.channels;
-    test::ArrayLayout output_layout{(src_width - 2) * layout.channels * 2,
-                                    layout.height - 2, layout.padding,
-                                    layout.channels * 2};
+    test::ArrayLayout output_layout{layout.width * 2, layout.height,
+                                    layout.padding, layout.channels * 2};
 
     // Expected
     expected_ = test::Array2D<OutputType>{output_layout};
@@ -94,10 +90,9 @@ class ScharrInterleavedTest {
     size_t src_channels = input_.channels();
     size_t src_width = input_.width() / src_channels;
     size_t dst_channels = src_channels * 2;
-    size_t dst_width = src_width - 2;
 
     for (size_t row = 0; row < expected_.height(); ++row) {
-      for (size_t column = 0; column < dst_width; ++column) {
+      for (size_t column = 0; column < src_width; ++column) {
         size_t dst_base = column * dst_channels;
         for (size_t channel = 0; channel < src_channels; ++channel) {
           IntermediateType horizontal_result = calculate_expected_at(
@@ -114,6 +109,20 @@ class ScharrInterleavedTest {
     }
   }
 
+  // Map a coordinate in a row with one reflected pixel at each end.
+  static size_t reflected_index(size_t padded_index, size_t length) {
+    if (length == 1) {
+      return 0;
+    }
+    if (padded_index == 0) {
+      return 1;
+    }
+    if (padded_index == length + 1) {
+      return length - 2;
+    }
+    return padded_index - 1;
+  }
+
   IntermediateType calculate_expected_at(
       const test::Kernel<IntermediateType>& kernel,
       const test::TwoDimensional<InputType>& source, size_t row, size_t column,
@@ -122,8 +131,10 @@ class ScharrInterleavedTest {
     for (size_t height = 0; height < kernel.height(); ++height) {
       for (size_t width = 0; width < kernel.width(); ++width) {
         IntermediateType coefficient = kernel.at(height, width)[0];
-        InputType value = source.at(
-            row + height, (column + width) * source.channels() + channel)[0];
+        const size_t y = reflected_index(row + height, source.height());
+        const size_t x =
+            reflected_index(column + width, source.width() / source.channels());
+        InputType value = source.at(y, x * source.channels() + channel)[0];
         result = test::saturating_add(
             result, test::saturating_mul(coefficient,
                                          static_cast<IntermediateType>(value)));
@@ -143,6 +154,25 @@ class ScharrInterleavedTest {
 
 // Tests kleidicv_scharr_interleaved_s16_u8 API.
 TEST(ScharrInterleaved, API) { ScharrInterleavedTest{}.test(); }
+
+TEST(ScharrInterleaved, Reflect101SingleRowAndColumn) {
+  const std::array<uint8_t, 3> src{1, 4, 8};
+  // At the middle pixel the derivative along the line is 16 * (8 - 1).
+  const std::array<int16_t, 6> horizontal{0, 0, 112, 0, 0, 0};
+  const std::array<int16_t, 6> vertical{0, 0, 0, 112, 0, 0};
+  for (auto scharr : {kleidicv_scharr_interleaved_s16_u8,
+                      kleidicv_scharr_interleaved_s16_u8_sme}) {
+    std::array<int16_t, 6> dst{};
+    dst.fill(-1);
+    ASSERT_EQ(KLEIDICV_OK,
+              scharr(src.data(), 3, 3, 1, 1, dst.data(), sizeof(dst)));
+    EXPECT_EQ(horizontal, dst);
+    dst.fill(-1);
+    ASSERT_EQ(KLEIDICV_OK,
+              scharr(src.data(), 1, 1, 3, 1, dst.data(), 2 * sizeof(int16_t)));
+    EXPECT_EQ(vertical, dst);
+  }
+}
 
 TEST(ScharrInterleaved, NullPointer) {
   uint8_t src[1] = {};
@@ -173,18 +203,6 @@ TEST(ScharrInterleaved, Misalignment) {
   EXPECT_EQ(KLEIDICV_ERROR_ALIGNMENT,
             kleidicv_scharr_interleaved_s16_u8(src, sizeof(uint8_t), 3, 4, 1,
                                                dst, 1));
-}
-
-TEST(ScharrInterleaved, UndersizedImage) {
-  uint8_t src[1] = {};
-  int16_t dst[1];
-  EXPECT_EQ(KLEIDICV_ERROR_NOT_IMPLEMENTED,
-            kleidicv_scharr_interleaved_s16_u8(src, sizeof(uint8_t), 1, 1, 1,
-                                               dst, sizeof(int16_t)));
-
-  EXPECT_EQ(KLEIDICV_ERROR_NOT_IMPLEMENTED,
-            kleidicv_scharr_interleaved_s16_u8(src, sizeof(uint8_t), 3, 1, 1,
-                                               dst, sizeof(int16_t)));
 }
 
 TEST(ScharrInterleaved, OversizedImage) {
@@ -232,8 +250,8 @@ TEST(FilterStripeWorkers, ScharrHonorsRowRange) {
   constexpr size_t kSrcWidth = 7;
   constexpr size_t kSrcHeight = 6;
   constexpr size_t kSrcChannels = 1;
-  constexpr size_t kDstWidth = (kSrcWidth - 2) * kSrcChannels * 2;
-  constexpr size_t kDstHeight = kSrcHeight - 2;
+  constexpr size_t kDstWidth = kSrcWidth * kSrcChannels * 2;
+  constexpr size_t kDstHeight = kSrcHeight;
   constexpr size_t kDstStride = kDstWidth * sizeof(int16_t);
   constexpr size_t kBegin = 1;
   constexpr size_t kEnd = 3;

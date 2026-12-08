@@ -35,10 +35,6 @@ inline kleidicv_error_t scharr_interleaved_validate(
   CHECK_POINTER_AND_STRIDE(dst, dst_stride, src_height);
   CHECK_IMAGE_SIZE(src_width, src_height, src_channels);
 
-  if (src_width <= 2 || src_height <= 2) {
-    return KLEIDICV_ERROR_NOT_IMPLEMENTED;
-  }
-
   return KLEIDICV_OK;
 }
 

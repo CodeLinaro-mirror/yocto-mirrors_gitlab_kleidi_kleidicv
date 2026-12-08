@@ -331,7 +331,7 @@ KLEIDICV_API_DECLARATION(kleidicv_sum_f32_sme, const float *src,
 ///
 /// The implementation always uses the following border behavior:
 ///   - pyramid image generation uses reflect_101
-///   - Scharr derivatives are generated from a reflect_101-expanded image and
+///   - Scharr derivatives use reflect_101 at the image edges and are
 ///     stored as interleaved dx/dy pairs
 ///
 /// The generated Scharr level has the same width and height as its
@@ -341,11 +341,10 @@ KLEIDICV_API_DECLARATION(kleidicv_sum_f32_sme, const float *src,
 /// Level generation stops early if the next level would satisfy:
 /// `next_width <= window_width || next_height <= window_height`.
 ///
-/// Internally, Scharr is computed from a reflect_101-bordered image, so level 0
-/// only requires non-zero `width` and `height`. Additional levels are built
-/// only while the previous level is large enough to be blur-and-downsampled and
-/// the next level would remain strictly larger than the LK window in both
-/// dimensions.
+/// Level 0 only requires non-zero `width` and `height`. Additional levels are
+/// built only while the previous level is large enough to be
+/// blur-and-downsampled and the next level would remain strictly larger than
+/// the LK window in both dimensions.
 ///
 /// Examples:
 /// - `level_count = 0` is rejected with @ref KLEIDICV_ERROR_RANGE.
@@ -3057,11 +3056,10 @@ KLEIDICV_API_DECLARATION(kleidicv_remap_f32_u16, const uint16_t *src,
 /// Note, that the kernels are mirrored both vertically and horizontally during
 /// the convolution.
 ///
-/// This API does not handle borders, so the result's width and height is `width
-/// - 2` and `height - 2`, respectively. Number of pixels in the source is
-/// limited to @ref KLEIDICV_MAX_IMAGE_PIXELS. Result's channel count is the
-/// double of the source' channel count, as the calculated derivative
-/// approximations are stored interleaved:
+/// Uses @ref KLEIDICV_BORDER_TYPE_REVERSE (OpenCV BORDER_REFLECT_101).
+/// The output has the same width and height as the source. The pixel count is
+/// limited to @ref KLEIDICV_MAX_IMAGE_PIXELS. Each output pixel contains
+/// one interleaved derivative pair per source channel:
 /// ```
 /// | dx,dy | dx,dy | dx,dy | ...
 /// ```
@@ -3072,21 +3070,22 @@ KLEIDICV_API_DECLARATION(kleidicv_remap_f32_u16, const uint16_t *src,
 /// @param[in] src_stride
 ///                     Distance in bytes from the start of one row to the
 ///                     start of the next row in the source data. Must be a
-///                     multiple of `sizeof(src type)` and no less than `width *
-///                     sizeof(src type) * channels`.
+///                     multiple of `sizeof(src type)` and no less than
+///                     `src_width * sizeof(src type) * src_channels`.
 /// @param[in] src_width
-///                     Number of columns in the source. Must be more than 2.
-///                     (One column consists of `channels` number of elements.)
+///                     Number of columns in the source. Must be positive.
+///                     Each column contains `src_channels` elements.
 /// @param[in] src_height
-///                     Number of rows in the source. Must be more than 2.
-/// @param[in] channels Number of channels in the source data. Must not exceed
+///                     Number of rows in the source. Must be positive.
+/// @param[in] src_channels
+///                     Number of source channels, up to
 ///                     @ref KLEIDICV_MAXIMUM_CHANNEL_COUNT.
 /// @param[out] dst     Pointer to the destination data. Must be non-null.
 /// @param[in] dst_stride
 ///                     Distance in bytes from the start of one row to the
 ///                     start of the next row in the destination data. Must be a
-///                     multiple of `sizeof(dst type)` and no less than `(width
-///                     - 2) * sizeof(dst type) * channels`.
+///                     multiple of `sizeof(dst type)` and no less than
+///                     `src_width * src_channels * 2 * sizeof(int16_t)`.
 ///
 kleidicv_error_t kleidicv_scharr_interleaved_s16_u8(
     const uint8_t *src, size_t src_stride, size_t src_width, size_t src_height,

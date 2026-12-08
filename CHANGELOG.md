@@ -35,6 +35,8 @@ This changelog aims to follow the guiding principles of
   applications must rebuild against the updated headers and library.
 
 ### Fixed
+- Fixed incorrect Scharr derivatives at the edges of OpenCV optical-flow
+  pyramid levels, including when the pyramid uses `BORDER_TRANSPARENT`.
 - Fixed incorrect floating-point min/max results for inputs containing only
   positive infinity or only negative infinity.
 - Tightened the existing scale check in the OpenCV HAL's resize implementation so

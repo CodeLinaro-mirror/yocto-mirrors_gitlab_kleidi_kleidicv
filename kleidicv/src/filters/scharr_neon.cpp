@@ -4,8 +4,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <memory>
 
 #include "kleidicv/config.h"
 #include "kleidicv/ctypes.h"
@@ -13,6 +11,7 @@
 #include "kleidicv/neon.h"
 #include "kleidicv/types.h"
 #include "kleidicv/utils.h"
+#include "scharr_stripe.h"
 
 namespace kleidicv::neon {
 
@@ -56,15 +55,6 @@ class ScharrInterleaved {
         const_10_u8_(vdupq_n_u8(10)),
         const_10_s16_(vdupq_n_s16(10)) {}
 
-  KLEIDICV_FORCE_INLINE void process(Rows<const SourceType> src_rows,
-                                     Rows<DestinationType> dst_rows,
-                                     size_t y_begin, size_t y_end) {
-    for (size_t i = y_begin; i < y_end; ++i) {
-      process_vertical(src_rows.at(static_cast<ptrdiff_t>(i)));
-      process_horizontal(dst_rows.at(static_cast<ptrdiff_t>(i)));
-    }
-  }
-
  private:
   KLEIDICV_FORCE_INLINE BufferVector4Type
   vertical_vector_path(SourceVectorType src[3]) {
@@ -88,7 +78,9 @@ class ScharrInterleaved {
         vreinterpretq_s16_u16(vert_acc_l), vreinterpretq_s16_u16(vert_acc_h)};
   }
 
-  KLEIDICV_FORCE_INLINE void process_vertical(Rows<const SourceType> src_rows) {
+ public:
+  KLEIDICV_FORCE_INLINE void process_vertical(
+      IndirectRows<const uint8_t> src_rows) {
     LoopUnroll2 loop{width_ * src_rows.channels(), kSourceVecNumLanes};
 
     loop.unroll_twice([&](ptrdiff_t index) {
@@ -151,7 +143,7 @@ class ScharrInterleaved {
 
   KLEIDICV_FORCE_INLINE void process_horizontal(
       Rows<DestinationType> dst_rows) {
-    // width is decremented by 2 as the result has less columns.
+    // Exclude the two reflected pixels in the intermediate row.
     LoopUnroll2 loop{(width_ - 2) * hori_deriv_buffer_.channels(),
                      kBufferVecNumLanes};
     const ptrdiff_t channel =
@@ -230,6 +222,7 @@ class ScharrInterleaved {
     });
   }
 
+ private:
   Rows<BufferType> hori_deriv_buffer_;
   Rows<BufferType> vert_deriv_buffer_;
   size_t width_;
@@ -243,46 +236,15 @@ class ScharrInterleaved {
       static_cast<ptrdiff_t>(BufferVecTraits::num_lanes());
 };  // end of class ScharrInterleaved
 
-class ScharrBufferDeleter {
- public:
-  void operator()(void *ptr) const { std::free(ptr); }
-};
-
-KLEIDICV_TARGET_FN_ATTRS
-kleidicv_error_t kleidicv_scharr_interleaved_stripe_s16_u8(
-    const uint8_t *src, size_t src_stride, size_t src_width,
-    size_t /*src_height*/, size_t src_channels, int16_t *dst, size_t dst_stride,
-    size_t y_begin, size_t y_end) {
-  size_t buffer_stride = src_width * src_channels * sizeof(int16_t);
-  // Buffer has two rows, one for the horizontal derivative approximation, one
-  // for the vertical one.
-  size_t buffer_height = 2;
-  // Memory is allocated with malloc to avoid its initialization.
-  void *allocation = std::malloc(buffer_stride * buffer_height);
-
-  if (!allocation) {
-    return KLEIDICV_ERROR_ALLOCATION;
-  }
-
-  std::unique_ptr<int16_t, ScharrBufferDeleter> buffer(
-      reinterpret_cast<int16_t *>(allocation));
-
-  Rows<const uint8_t> src_rows{src, src_stride, src_channels};
-
-  // Result is treated as it has double the channel number compared to the
-  // input.
-  Rows<int16_t> dst_rows{dst, dst_stride, src_channels * 2};
-
-  Rows<int16_t> hori_deriv_buffer{buffer.get(), buffer_stride, src_channels};
-
-  int16_t *vert_deriv_ptr = reinterpret_cast<int16_t *>(
-      reinterpret_cast<uint8_t *>(buffer.get()) + buffer_stride);
-  Rows<int16_t> vert_deriv_buffer{vert_deriv_ptr, buffer_stride, src_channels};
-
-  ScharrInterleaved(hori_deriv_buffer, vert_deriv_buffer, src_width)
-      .process(src_rows, dst_rows, y_begin, y_end);
-
-  return KLEIDICV_OK;
+KLEIDICV_TARGET_FN_ATTRS kleidicv_error_t
+kleidicv_scharr_interleaved_stripe_s16_u8(const uint8_t *src, size_t src_stride,
+                                          size_t width, size_t height,
+                                          size_t channels, int16_t *dst,
+                                          size_t dst_stride, size_t y_begin,
+                                          size_t y_end) {
+  return scharr_stripe<ScharrInterleaved>(src, src_stride, width, height,
+                                          channels, dst, dst_stride, y_begin,
+                                          y_end);
 }
 
 }  // namespace kleidicv::neon

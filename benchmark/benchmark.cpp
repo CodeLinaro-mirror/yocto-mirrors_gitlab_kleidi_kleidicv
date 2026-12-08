@@ -1105,7 +1105,6 @@ static void in_range(Function f, T lower_bound, T upper_bound,
 BENCH_IN_RANGE(in_range_u8, in_range_u8, 1, 2, uint8_t);
 BENCH_IN_RANGE(in_range_f32, in_range_f32, 1.111, 1.112, float);
 
-// Like kleidicv_scharr_interleaved_s16_u8 but handles edge pixels.
 // Edge pixels are handled using KLEIDICV_BORDER_TYPE_REVERSE (or in OpenCV
 // terminology REFLECT_101).
 static void scharr_xy_border_reverse(const uint8_t* src, size_t src_stride,
@@ -1376,7 +1375,7 @@ static void scharr_interleaved_s16_u8(benchmark::State& state) {
         get_source_buffer_a<uint8_t, kChannels>(),
         image_width * sizeof(uint8_t) * kChannels, image_width, image_height,
         kChannels, get_destination_buffer_a<int16_t, kChannels * 2>(),
-        (image_width - 2) * sizeof(int16_t) * kChannels * 2);
+        image_width * sizeof(int16_t) * kChannels * 2);
   });
 }
 BENCHMARK(scharr_interleaved_s16_u8<1>);
