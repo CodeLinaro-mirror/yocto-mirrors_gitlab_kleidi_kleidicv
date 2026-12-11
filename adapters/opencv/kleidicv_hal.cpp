@@ -54,6 +54,14 @@ enum {
   MULTITHREAD_MIN_ELEMENTS_TRANSPOSE_ROTATE_U64 = 10000,
   MULTITHREAD_MIN_ELEMENTS_TRANSPOSE_ROTATE_U24 = 10000,  // 3channel U8
   MULTITHREAD_MIN_ELEMENTS_TRANSPOSE_ROTATE_U48 = 10000,  // 3channel U16
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_1B = 316305,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_2B = 349280,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_3B = 371844,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_4B = 414428,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_6B = 382722,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_8B = 413280,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_12B = 372876,
+  MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_GENERIC = 265000,
   MIN_ELEMENTS_TRANSPOSE_ROTATE_U64 = 10000,
   MIN_ELEMENTS_TRANSPOSE_ROTATE_U24 = 2000,
   MIN_ELEMENTS_TRANSPOSE_ROTATE_U48 = 2000
@@ -1093,6 +1101,35 @@ int add_padding_by_copy(const uchar *src_data, size_t src_step, int src_type,
     constant_pixel_ptr = constant_pixel.data();
   }
 
+  size_t min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_GENERIC;
+  if (element_size == 1) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_1B;
+  } else if (element_size == 2) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_2B;
+  } else if (element_size == 3) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_3B;
+  } else if (element_size == 4) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_4B;
+  } else if (element_size == 6) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_6B;
+  } else if (element_size == 8) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_8B;
+  } else if (element_size == 12) {
+    min_bytes = MULTITHREAD_MIN_BYTES_ADD_PADDING_BY_COPY_12B;
+  }
+
+  const size_t row_bytes =
+      (static_cast<size_t>(src_width) + left + right) * element_size;
+  const size_t rows = static_cast<size_t>(src_height) + top + bottom;
+  // Only multiply small rows here. Both APIs validate the full image size.
+  if (row_bytes < min_bytes && row_bytes * rows < min_bytes) {
+    return convert_error(kleidicv_add_padding_by_copy(
+        src_data, src_step, dst_data, dst_step, static_cast<size_t>(src_width),
+        static_cast<size_t>(src_height), static_cast<size_t>(top),
+        static_cast<size_t>(bottom), static_cast<size_t>(left),
+        static_cast<size_t>(right), element_size, kleidicv_border_type,
+        constant_pixel_ptr));
+  }
   return convert_error(kleidicv_thread_add_padding_by_copy(
       src_data, src_step, dst_data, dst_step, static_cast<size_t>(src_width),
       static_cast<size_t>(src_height), static_cast<size_t>(top),
