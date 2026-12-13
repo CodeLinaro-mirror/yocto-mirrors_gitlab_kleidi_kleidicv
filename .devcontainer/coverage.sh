@@ -39,7 +39,7 @@ PIDS=()
 
 LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/framework-%p.profraw" qemu-aarch64 ${TEST_DIR}/framework/kleidicv-framework-test &
 PIDS+=("$!")
-LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/api-neon-%p.profraw" qemu-aarch64 -cpu cortex-a35 ${TEST_DIR}/api/kleidicv-api-test &
+LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/api-neon-%p.profraw" KLEIDICV_THREAD_DISABLE_HYBRID_DISPATCH=ON qemu-aarch64 -cpu cortex-a35 ${TEST_DIR}/api/kleidicv-api-test &
 PIDS+=("$!")
 LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/unit-neon-%p.profraw" qemu-aarch64 -cpu cortex-a35 ${TEST_DIR}/unit_neon/kleidicv-neon-unit-test &
 PIDS+=("$!")
@@ -47,7 +47,7 @@ LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/unit-thread-%p.profraw" qemu-aarch64 ${TE
 PIDS+=("$!")
 LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/api-sve128-%p.profraw" KLEIDICV_PREFER_SME_BACKEND=ON qemu-aarch64 -cpu max,sve128=on,sme=off ${TEST_DIR}/api/kleidicv-api-test --vector-length=16 &
 PIDS+=("$!")
-LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/api-sve2048-%p.profraw" qemu-aarch64 -cpu max,sve2048=on,sve-default-vector-length=256,sme=off \
+LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/api-sve2048-%p.profraw" KLEIDICV_THREAD_DISABLE_HYBRID_DISPATCH=OFF qemu-aarch64 -cpu max,sve2048=on,sve-default-vector-length=256,sme=off \
   ${TEST_DIR}/api/kleidicv-api-test --gtest_filter="${LONG_VECTOR_TESTS}" --vector-length=256 &
 PIDS+=("$!")
 LLVM_PROFILE_FILE="${LLVM_PROFILE_DIR}/api-sme-%p.profraw" KLEIDICV_PREFER_SME_BACKEND=ON qemu-aarch64 -cpu "${QEMU_SME_CPU}" ${SME_TEST_DIR}/api/kleidicv-api-test --vector-length=64 &

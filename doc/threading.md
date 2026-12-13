@@ -115,3 +115,19 @@ kleidicv_error_t result =
 ```
 
 The returned `kleidicv_error_t` is the operation result.
+
+## Disabling hybrid dispatch {.section}
+
+This setting applies only to the KleidiCV threading library (`kleidicv_thread`).
+Set the `KLEIDICV_THREAD_DISABLE_HYBRID_DISPATCH` environment variable to `ON` before
+launching an application to use the CPU callback for every batch in operations that
+support hybrid CPU/SME dispatch. The application still schedules batches through its
+threading backend.
+
+```sh
+KLEIDICV_THREAD_DISABLE_HYBRID_DISPATCH=ON ./my_application
+```
+
+The threading library reads the variable once during initialization. Only the
+exact value `ON` disables hybrid dispatch. An unset variable or any other value
+uses automatic dispatch selection.

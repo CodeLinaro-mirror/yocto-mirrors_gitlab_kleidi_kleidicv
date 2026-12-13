@@ -17,6 +17,8 @@ This changelog aims to follow the guiding principles of
 
 ### Added
 - Support for OpenCV 5.1.
+- `KLEIDICV_THREAD_DISABLE_HYBRID_DISPATCH` runtime switch to disable hybrid CPU/SME dispatch
+  in kleidicv_thread.
 
 ### Changed
 - KleidiCV now enables SME2 by default when first configured for Android with

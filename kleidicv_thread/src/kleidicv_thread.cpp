@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <new>
 #include <utility>
 
@@ -167,7 +168,12 @@ static ParallelBatchesDispatch kParallelBatchesDispatch =  // NOLINT
 
 struct ParallelBatchesDispatchInitializer {
   ParallelBatchesDispatchInitializer() {
-    kParallelBatchesDispatch = resolve_parallel_batches_dispatch();
+    const char *disable_hybrid_dispatch =
+        std::getenv("KLEIDICV_THREAD_DISABLE_HYBRID_DISPATCH");
+    if (disable_hybrid_dispatch == nullptr ||
+        std::strcmp(disable_hybrid_dispatch, "ON") != 0) {
+      kParallelBatchesDispatch = resolve_parallel_batches_dispatch();
+    }
   }
 };
 
