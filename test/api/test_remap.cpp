@@ -1218,9 +1218,9 @@ class RemapF32 : public testing::Test {
             float b = *get_src(ix + 1, iy, ch);
             float c = *get_src(ix, iy + 1, ch);
             float d = *get_src(ix + 1, iy + 1, ch);
-            float line1 = (b - a) * xfrac + a;
-            float line2 = (d - c) * xfrac + c;
-            float float_result = (line2 - line1) * yfrac + line1;
+            float line1 = std::fma(b - a, xfrac, a);
+            float line2 = std::fma(d - c, xfrac, c);
+            float float_result = std::fma(line2 - line1, yfrac, line1);
             *expected.at(row, column * src.channels() + ch) =
                 static_cast<ScalarType>(std::lround(float_result));
           }

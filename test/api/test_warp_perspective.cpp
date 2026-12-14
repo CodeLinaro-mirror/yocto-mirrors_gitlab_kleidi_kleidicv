@@ -272,8 +272,7 @@ class WarpPerspectiveBase : public test::ThreadValidation {
       SCOPED_TRACE(border_type);
       actual.fill(42);
       expected.fill(42);
-      // Use explicit pixels: the general reference calculation uses different
-      // weight arithmetic and does not produce an exact zero at this corner.
+      // Use explicit pixels to check the zero-weight corner directly.
       // Negative weights map outside the top-left corner; zero maps to (0, 0).
       for (size_t x = 0; x < 7; ++x) {
         *expected.at(7, x) =
@@ -333,15 +332,17 @@ class WarpPerspectiveBase : public test::ThreadValidation {
     };
 
     for (size_t y = y_begin; y < y_end; ++y) {
+      float dy = static_cast<float>(y);
+      float tx0 = std::fma(transform[1], dy, transform[2]);
+      float ty0 = std::fma(transform[4], dy, transform[5]);
+      float tw0 = std::fma(transform[7], dy, transform[8]);
       for (size_t x = 0; x < expected.width() / src.channels(); ++x) {
+        float dx = static_cast<float>(x);
+        float tw = std::fma(transform[6], dx, tw0);
+        float inv_w = tw == 0.F ? 0.F : 1.F / tw;
+        float fx = inv_w * std::fma(transform[0], dx, tx0);
+        float fy = inv_w * std::fma(transform[3], dx, ty0);
         if constexpr (Interpolation == KLEIDICV_INTERPOLATION_NEAREST) {
-          float dx = static_cast<float>(x), dy = static_cast<float>(y);
-          float tw = transform[6] * dx + transform[7] * dy + transform[8];
-          float inv_w = tw == .0F ? .0F : 1.F / tw;
-          float fx =
-              inv_w * (transform[0] * dx + transform[1] * dy + transform[2]);
-          float fy =
-              inv_w * (transform[3] * dx + transform[4] * dy + transform[5]);
           // Round with ties to even as the rounding mode is explicitly set at
           // function entry.
           ptrdiff_t ix = static_cast<ptrdiff_t>(std::max<double>(
@@ -355,31 +356,26 @@ class WarpPerspectiveBase : public test::ThreadValidation {
           }
         }
         if constexpr (Interpolation == KLEIDICV_INTERPOLATION_LINEAR) {
-          double dx = static_cast<double>(x), dy = static_cast<double>(y);
-          double tw = transform[6] * dx + transform[7] * dy + transform[8];
-          double inv_w = tw == 0.0 ? 0.0 : 1.0 / tw;
-          double tx = transform[0] * dx + transform[1] * dy + transform[2];
-          double ty = transform[3] * dx + transform[4] * dy + transform[5];
-          double fx = inv_w * tx;
-          double fy = inv_w * ty;
           ptrdiff_t ix0 = static_cast<ptrdiff_t>(std::max<double>(
-              INT_MIN, std::min<double>(floor(fx), KLEIDICV_MAX_IMAGE_PIXELS)));
+              INT_MIN,
+              std::min<double>(std::floor(fx), KLEIDICV_MAX_IMAGE_PIXELS)));
           ptrdiff_t iy0 = static_cast<ptrdiff_t>(std::max<double>(
-              INT_MIN, std::min<double>(floor(fy), KLEIDICV_MAX_IMAGE_PIXELS)));
+              INT_MIN,
+              std::min<double>(std::floor(fy), KLEIDICV_MAX_IMAGE_PIXELS)));
           ptrdiff_t ix1 = ix0 + 1;
           ptrdiff_t iy1 = iy0 + 1;
-          double xfrac = fx - floor(fx);
-          double yfrac = fy - floor(fy);
+          float xfrac = fx - std::floor(fx);
+          float yfrac = fy - std::floor(fy);
           for (size_t ch = 0; ch < src.channels(); ++ch) {
-            double a = get_src(ix0, iy0)[ch];
-            double b = get_src(ix1, iy0)[ch];
-            double c = get_src(ix0, iy1)[ch];
-            double d = get_src(ix1, iy1)[ch];
-            double line1 = (b - a) * xfrac + a;
-            double line2 = (d - c) * xfrac + c;
-            double double_result = (line2 - line1) * yfrac + line1;
+            float a = get_src(ix0, iy0)[ch];
+            float b = get_src(ix1, iy0)[ch];
+            float c = get_src(ix0, iy1)[ch];
+            float d = get_src(ix1, iy1)[ch];
+            float line1 = std::fma(b - a, xfrac, a);
+            float line2 = std::fma(d - c, xfrac, c);
+            float result = std::fma(line2 - line1, yfrac, line1);
             *expected.at(y, x * src.channels() + ch) =
-                static_cast<ScalarType>(lround(double_result));
+                static_cast<ScalarType>(std::lround(result));
           }
         }
       }
