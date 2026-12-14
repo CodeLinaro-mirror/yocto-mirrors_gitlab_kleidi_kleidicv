@@ -784,8 +784,9 @@ TYPED_TEST(WarpPerspectiveNearest, UnsupportedBigStride) {
   const TypeParam src[1] = {};
   TypeParam dst[8];
 
-  this->expect_invalid(KLEIDICV_ERROR_RANGE, src, 1UL << 32, 1, 1, dst, 8, 8, 1,
-                       transform_identity, 1, KLEIDICV_INTERPOLATION_NEAREST,
+  this->expect_invalid(KLEIDICV_ERROR_RANGE, src, size_t{1} << 32, 1, 1, dst, 8,
+                       8, 1, transform_identity, 1,
+                       KLEIDICV_INTERPOLATION_NEAREST,
                        KLEIDICV_BORDER_TYPE_REPLICATE, nullptr);
 }
 

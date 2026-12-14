@@ -1440,7 +1440,7 @@ TYPED_TEST(RemapF32, ZeroHeightImage) {
   const TypeParam src[kW] = {};
   TypeParam dst[kW];
   const size_t src_stride = kW * sizeof(TypeParam);
-  const size_t big_stride = (1UL << 32UL) - sizeof(TypeParam);
+  const size_t big_stride = (size_t{1} << 32) - sizeof(TypeParam);
   const size_t dst_stride = kW * sizeof(TypeParam);
   float mapx[kW] = {-0.2, 0.3, 1.4, 2.5};
   float mapy[kW] = {-1.8, -0.7, 0.6, 1.3};

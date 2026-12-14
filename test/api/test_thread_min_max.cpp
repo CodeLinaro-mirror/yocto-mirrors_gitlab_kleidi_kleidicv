@@ -284,10 +284,11 @@ TYPED_TEST_P(MinMaxThread, MergeFailure) {
   static auto original = min_max<TypeParam>();
   static bool fail_minimum;
   static size_t merge_calls;
-  struct RestoreBackend {
-    ~RestoreBackend() { min_max<TypeParam>() = original; }
-  } restore;
   original = min_max<TypeParam>();
+  struct RestoreBackend {
+    decltype(original) saved;
+    ~RestoreBackend() { min_max<TypeParam>() = saved; }
+  } restore{original};
 
   // CPU and SME batches both use the CPU backend for merging partial results.
   min_max<TypeParam>() = [](const TypeParam* src, size_t stride, size_t width,

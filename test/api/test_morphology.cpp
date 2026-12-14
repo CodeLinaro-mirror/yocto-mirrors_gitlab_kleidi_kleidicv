@@ -524,8 +524,8 @@ TYPED_TEST(Morphology, CannotAllocateImage) {
 #endif
 
 TYPED_TEST(Morphology, OversizeImage) {
-  kleidicv_rectangle_t kernel{3, 1UL << 33},
-      image{1UL << 33, KLEIDICV_MAX_IMAGE_PIXELS};
+  kleidicv_rectangle_t kernel{3, size_t{1} << 33},
+      image{size_t{1} << 33, KLEIDICV_MAX_IMAGE_PIXELS};
   kleidicv_border_type_t border = KLEIDICV_BORDER_TYPE_REPLICATE;
   const uint8_t border_value[] = {0, 0, 1, 1};
   kleidicv_point_t anchor{1, 1};
