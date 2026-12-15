@@ -985,7 +985,7 @@ class GaussianBlurMatmul {
     } else if constexpr (Channels == 3) {
       constexpr size_t kOutputBlocks = 4 / Channels;
       const size_t block_end =
-          std::min(col_end, col + kOutputBlocks * svcntw());
+          std::min<size_t>(col_end, col + kOutputBlocks * svcntw());
       pg = svwhilelt_b8_u64(Channels * col, Channels * block_end);
     } else {
       pg = svwhilelt_b8_u64(Channels * col, Channels * col_end);

@@ -138,7 +138,7 @@ class ResizeGenericU8Operation final {
 
       // Limit the load base to the backend's last safe byte offset, then
       // express the Q16 coordinate relative to the pixel containing that byte.
-      const size_t base = std::min(first, maximum_base);
+      const size_t base = std::min<size_t>(first, maximum_base);
       const auto relative =
           coordinate - static_cast<int64_t>((base / kChannels) << kFixpBits);
       return {base, phase, static_cast<int32_t>(relative), remainder};
