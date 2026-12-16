@@ -13,7 +13,7 @@ KleidiCV uses [Calendar Versioning](https://calver.org/) with the format of `0Y.
 This changelog aims to follow the guiding principles of
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 26.12 - not yet released
+## 26.12 - 2026-12-16
 
 ### Added
 - Support for OpenCV 5.1.
